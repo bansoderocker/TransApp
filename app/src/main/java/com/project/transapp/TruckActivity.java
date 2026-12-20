@@ -1,4 +1,4 @@
-package com.project.transapp;
+ package com.project.transapp;
 
 import android.annotation.SuppressLint;
 import android.os.Bundle;
@@ -17,7 +17,9 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.checkbox.MaterialCheckBox;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
@@ -40,6 +42,8 @@ public class TruckActivity extends AppCompatActivity {
     MaterialCheckBox cb_self_owned;
     private TextView tv_truckKey;
     private MaterialButton btnSubmit;
+    private MaterialCardView formCard;
+    private FloatingActionButton addFab;
     private DatabaseReference databaseReference;
     private TruckAdapter adapter;
 
@@ -55,6 +59,10 @@ public class TruckActivity extends AppCompatActivity {
         tv_truckKey = findViewById(R.id.tv_truck_key);
         btnSubmit = findViewById(R.id.btn_submit_truck);
         cb_self_owned = findViewById(R.id.cb_self_owned);
+        formCard = findViewById(R.id.truck_form_card);
+        addFab = findViewById(R.id.fab_add_truck);
+        formCard.setVisibility(View.GONE);
+        addFab.setOnClickListener(v -> { clearForm(); formCard.setVisibility(View.VISIBLE); addFab.setVisibility(View.GONE); });
         databaseReference = FirebaseDatabase.getInstance().getReference("truck");
         RecyclerView recyclerView = findViewById(R.id.recyclerView);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
@@ -66,6 +74,8 @@ public class TruckActivity extends AppCompatActivity {
                 String TruckNumber = Objects.requireNonNull(etTruckNumber.getText()).toString().trim();
                 String remark = Objects.requireNonNull(etRemark.getText()).toString().trim();
                 String existingKey = Objects.requireNonNull(tv_truckKey.getText()).toString().trim();
+                Toast.makeText(getApplicationContext(), "existingKey " + existingKey, Toast.LENGTH_SHORT).show();
+
                 Boolean isSelfOwned = cb_self_owned.isChecked();
 
                 if (TruckNumber.isEmpty()) {
@@ -76,6 +86,7 @@ public class TruckActivity extends AppCompatActivity {
                     String createdOn = new SimpleDateFormat("MM/dd/yyyy HH:mm:ss", Locale.getDefault()).format(new Date());
                     String key = "truck-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
                     if (!existingKey.isEmpty()) key = existingKey;
+                    Toast.makeText(getApplicationContext(), "key " + key, Toast.LENGTH_SHORT).show();
 
                     // Create Truck Object
                     Truck truck = new Truck(key, TruckNumber, remark, isSelfOwned);
@@ -89,6 +100,7 @@ public class TruckActivity extends AppCompatActivity {
                             tv_truckKey.setText("");
                             cb_self_owned.setChecked(false);
                             btnSubmit.setText("ADD TRUCK");
+                            formCard.setVisibility(View.GONE); addFab.setVisibility(View.VISIBLE);
                         } else {
                             Toast.makeText(getApplicationContext(), "Failed to add party", Toast.LENGTH_SHORT).show();
                         }
@@ -100,7 +112,7 @@ public class TruckActivity extends AppCompatActivity {
             }
         });
         truckList = new ArrayList<>();
-        adapter = new TruckAdapter(getApplicationContext(), truckList, position -> onEdit(position));
+        adapter = new TruckAdapter(this, truckList, position -> onEdit(position), position -> onDelete(position));
         recyclerView.setAdapter(adapter);
 
         databaseReference.addValueEventListener(new ValueEventListener() {
@@ -111,8 +123,12 @@ public class TruckActivity extends AppCompatActivity {
                 for (DataSnapshot dataSnapshot : snapshot.getChildren()) {
                     Log.e("dataSnapshot", dataSnapshot.toString());
                     Truck trip = dataSnapshot.getValue(Truck.class);
-                    assert trip != null;
-                    truckList.add(trip);
+                    if (trip != null) {
+                        if (trip.getKey() == null || trip.getKey().trim().isEmpty()) {
+                            trip.setKey(dataSnapshot.getKey());
+                        }
+                        truckList.add(trip);
+                    }
                 }
                 adapter.notifyDataSetChanged();
             }
@@ -132,6 +148,31 @@ public class TruckActivity extends AppCompatActivity {
         tv_truckKey.setText(truck.getKey());
         cb_self_owned.setChecked(truck.isSelfOwned());
         btnSubmit.setText("UPDATE TRUCK");
+        formCard.setVisibility(View.VISIBLE); addFab.setVisibility(View.GONE);
     }
 
+    private void clearForm() { etTruckNumber.setText(""); etRemark.setText(""); tv_truckKey.setText(""); cb_self_owned.setChecked(false); btnSubmit.setText("ADD TRUCK"); }
+
+    private void onDelete(int position) {
+        if (position < 0 || position >= truckList.size()) return;
+        Truck truck = truckList.get(position);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Delete Truck")
+                .setMessage("Are you sure you want to delete truck " + truck.getTruckNumber() + "?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) -> {
+                    String key = truck.getKey();
+                    if (key == null || key.trim().isEmpty()) {
+                        Toast.makeText(this, "Cannot delete: truck key is missing", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    databaseReference.child(key).removeValue().addOnCompleteListener(task -> {
+                        if (task.isSuccessful()) {
+                            Toast.makeText(this, "Truck deleted successfully!", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(this, "Failed to delete truck", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                }).show();
+    }
 }

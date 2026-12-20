@@ -13,6 +13,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
@@ -37,7 +39,9 @@ public class PartyActivity extends AppCompatActivity {
     private TextInputEditText etPartyName, etPageNumber, etRemark;
     private TextView tv_Key;
 
-    private MaterialButton btnSubmit;
+    private MaterialButton btnSubmit, btnClear;
+    private MaterialCardView formCard;
+    private FloatingActionButton addFab;
     private RecyclerView recyclerView;
     private DatabaseReference databaseReference;
     private PartyAdapter adapter;
@@ -55,6 +59,17 @@ public class PartyActivity extends AppCompatActivity {
         etPageNumber = findViewById(R.id.et_page_number);
         etRemark = findViewById(R.id.et_remark);
         btnSubmit = findViewById(R.id.btn_submit_party);
+        btnClear = findViewById(R.id.btn_clear_party);
+        formCard = findViewById(R.id.party_form_card);
+        addFab = findViewById(R.id.fab_add_party);
+        formCard.setVisibility(View.GONE);
+        addFab.setOnClickListener(v -> {
+            clearForm();
+            formCard.setVisibility(View.VISIBLE);
+            addFab.setVisibility(View.GONE);
+        });
+
+        btnClear.setOnClickListener(v -> clearForm());
 
         databaseReference = FirebaseDatabase.getInstance().getReference("party");
         recyclerView = findViewById(R.id.recyclerView);
@@ -90,6 +105,8 @@ public class PartyActivity extends AppCompatActivity {
                             etPageNumber.setText("");
                             etRemark.setText("");
                             tv_Key.setText("");
+                            formCard.setVisibility(View.GONE);
+                            addFab.setVisibility(View.VISIBLE);
                         } else {
                             Toast.makeText(PartyActivity.this, "Failed to add party", Toast.LENGTH_SHORT).show();
                         }
@@ -101,13 +118,7 @@ public class PartyActivity extends AppCompatActivity {
             }
         });
         partyList = new ArrayList<>();
-        Collections.sort(partyList, new Comparator<Party>() {
-            @Override
-            public int compare(Party p1, Party p2) {
-                return Integer.compare(Integer.parseInt(p1.getPageNumber()), Integer.parseInt(p2.getPageNumber()));
-            }
-        });
-        adapter = new PartyAdapter(getApplicationContext(), partyList, position -> onEdit(position));
+        adapter = new PartyAdapter(this, partyList, position -> onEdit(position), position -> onDelete(position));
         recyclerView.setAdapter(adapter);
 
         databaseReference.addValueEventListener(new ValueEventListener() {
@@ -119,16 +130,18 @@ public class PartyActivity extends AppCompatActivity {
                 for (DataSnapshot dataSnapshot : snapshot.getChildren()) {
                     //  Log.e("dataSnapshot", dataSnapshot.toString());
                     Party trip = dataSnapshot.getValue(Party.class);
-                    assert trip != null;
-                    tempPartyList.add(trip);
+                    if (trip != null) {
+                        if (trip.getKey() == null || trip.getKey().trim().isEmpty()) {
+                            trip.setKey(dataSnapshot.getKey());
+                        }
+                        tempPartyList.add(trip);
+                    }
                 }
                 //Log.e("partyList", partyList.toString());
                 Collections.sort(tempPartyList, new Comparator<Party>() {
                     @Override
                     public int compare(Party p1, Party p2) {
-                        int pageNum1 = p1.getPageNumber() == null || p1.getPageNumber().isEmpty() ? 0 : Integer.parseInt(p1.getPageNumber());
-                        int pageNum2 = p2.getPageNumber() == null || p2.getPageNumber().isEmpty() ? 0 : Integer.parseInt(p2.getPageNumber());
-                        return Integer.compare(pageNum1, pageNum2);
+                        return Integer.compare(firstPageNumber(p1), firstPageNumber(p2));
                     }
                 });
                 partyList.addAll(tempPartyList);
@@ -148,10 +161,57 @@ public class PartyActivity extends AppCompatActivity {
 
         tv_Key.setText(obj.getKey());
         etPartyName.setText(obj.getPartyName());
-        etPageNumber.setText(obj.getPageNumber());
+        etPageNumber.setText(obj.getDisplayPageNumbersText());
         etRemark.setText(obj.getRemark());
 
         btnSubmit.setText("UPDATE PARTY");
+        formCard.setVisibility(View.VISIBLE);
+        addFab.setVisibility(View.GONE);
+    }
+
+    private void onDelete(int position) {
+        if (position < 0 || position >= partyList.size()) return;
+        Party party = partyList.get(position);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Delete Party")
+                .setMessage("Are you sure you want to delete party " + party.getPartyName() + "?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) -> {
+                    String key = party.getKey();
+                    if (key == null || key.trim().isEmpty()) {
+                        Toast.makeText(this, "Cannot delete: party key is missing", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    databaseReference.child(key).removeValue().addOnCompleteListener(task -> {
+                        if (task.isSuccessful()) {
+                            Toast.makeText(this, "Party deleted successfully!", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(this, "Failed to delete party", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                }).show();
+    }
+
+    private int firstPageNumber(Party party) {
+        List<String> pageNumbers = party.getDisplayPageNumbers();
+        if (pageNumbers.isEmpty()) return Integer.MAX_VALUE;
+        try {
+            return Integer.parseInt(pageNumbers.get(0));
+        } catch (NumberFormatException e) {
+            AppLogger.logError("PartyActivity.firstPageNumber", e);
+            return Integer.MAX_VALUE;
+        }
+    }
+
+    private void clearForm() {
+        tv_Key.setText("");
+        etPartyName.setText("");
+        etPageNumber.setText("");
+        etRemark.setText("");
+        btnSubmit.setText("Add Party");
+        etPartyName.requestFocus();
+        formCard.setVisibility(View.GONE);
+        addFab.setVisibility(View.VISIBLE);
     }
 
 }

@@ -13,6 +13,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
@@ -36,6 +38,8 @@ public class ProprietorActivity extends AppCompatActivity {
     private TextInputEditText etProprietorName, etContactNumber, etAddress;
     private TextView tv_Key;
     private MaterialButton btnSubmit;
+    private MaterialCardView formCard;
+    private FloatingActionButton addFab;
     private RecyclerView recyclerView;
     private DatabaseReference databaseReference;
     private ProprietorAdapter adapter;
@@ -52,6 +56,15 @@ public class ProprietorActivity extends AppCompatActivity {
         etContactNumber = findViewById(R.id.et_contact_number);
         etAddress = findViewById(R.id.et_address);
         btnSubmit = findViewById(R.id.btn_submit_proprietor);
+        formCard = findViewById(R.id.proprietor_form_card);
+        addFab = findViewById(R.id.fab_add_proprietor);
+        formCard.setVisibility(View.GONE);
+        addFab.setOnClickListener(v -> {
+            clearForm();
+            formCard.setVisibility(View.VISIBLE);
+            addFab.setVisibility(View.GONE);
+            etProprietorName.requestFocus();
+        });
 
         databaseReference = FirebaseDatabase.getInstance().getReference("proprietor");
         recyclerView = findViewById(R.id.recyclerView);
@@ -93,6 +106,8 @@ public class ProprietorActivity extends AppCompatActivity {
                             etAddress.setText("");
                             tv_Key.setText("");
                             btnSubmit.setText("ADD PROPRIETOR");
+                            formCard.setVisibility(View.GONE);
+                            addFab.setVisibility(View.VISIBLE);
                         } else {
                             Toast.makeText(ProprietorActivity.this, "Failed to add proprietor", Toast.LENGTH_SHORT).show();
                         }
@@ -102,7 +117,8 @@ public class ProprietorActivity extends AppCompatActivity {
         });
 
         proprietorList = new ArrayList<>();
-        adapter = new ProprietorAdapter(getApplicationContext(), proprietorList, position -> onEdit(position));
+        // Inflate MaterialCardView rows with the activity's themed context.
+        adapter = new ProprietorAdapter(this, proprietorList, position -> onEdit(position), this::onDelete);
         recyclerView.setAdapter(adapter);
 
         // Fetch data from Firebase and sort
@@ -114,8 +130,13 @@ public class ProprietorActivity extends AppCompatActivity {
                 List<Proprietor> tempProprietorList = new ArrayList<>();
                 for (DataSnapshot dataSnapshot : snapshot.getChildren()) {
                     Proprietor proprietor = dataSnapshot.getValue(Proprietor.class);
-                    assert proprietor != null;
-                    tempProprietorList.add(proprietor);
+                    if (proprietor != null) {
+                        if (proprietor.getKey() == null || proprietor.getKey().trim().isEmpty()) {
+                            proprietor.setKey(dataSnapshot.getKey());
+                        }
+                        Long deleted = dataSnapshot.child("isdelete").getValue(Long.class);
+                        if (deleted == null || deleted != 1L) tempProprietorList.add(proprietor);
+                    }
                 }
 
                 // Sort by created date (if needed)
@@ -137,6 +158,7 @@ public class ProprietorActivity extends AppCompatActivity {
         });
     }
 
+
     @SuppressLint("SetTextI18n")
     private void onEdit(int position) {
         Proprietor obj = proprietorList.get(position);
@@ -147,5 +169,34 @@ public class ProprietorActivity extends AppCompatActivity {
         etAddress.setText(obj.getAddress());
 
         btnSubmit.setText("UPDATE PROPRIETOR");
+        formCard.setVisibility(View.VISIBLE);
+        addFab.setVisibility(View.GONE);
+    }
+
+    private void clearForm() {
+        etProprietorName.setText("");
+        etContactNumber.setText("");
+        etAddress.setText("");
+        tv_Key.setText("");
+        btnSubmit.setText("ADD PROPRIETOR");
+    }
+
+    private void onDelete(int position) {
+        if (position < 0 || position >= proprietorList.size()) return;
+        Proprietor proprietor = proprietorList.get(position);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Delete proprietor")
+                .setMessage("Delete " + proprietor.getProprietorName() + "?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) -> {
+                    String key = proprietor.getKey();
+                    if (key == null || key.trim().isEmpty()) {
+                        Toast.makeText(this, "Cannot delete: proprietor key is missing", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    databaseReference.child(key).updateChildren(java.util.Collections.singletonMap("isdelete", 1)).addOnCompleteListener(task -> {
+                        Toast.makeText(this, task.isSuccessful() ? "Proprietor deleted" : "Failed to delete proprietor", Toast.LENGTH_SHORT).show();
+                    });
+                }).show();
     }
 }

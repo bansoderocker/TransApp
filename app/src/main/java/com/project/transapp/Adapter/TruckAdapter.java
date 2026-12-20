@@ -20,22 +20,28 @@ public class TruckAdapter extends RecyclerView.Adapter<TruckAdapter.ViewHolder> 
     private final Context context;
     private final List<Truck> tripList;
     private final OnEditClickListener editClickListener;
+    private final OnDeleteClickListener deleteClickListener;
 
-
-    public TruckAdapter(Context context, List<Truck> tripList,OnEditClickListener editClickListener) {
+    public TruckAdapter(Context context, List<Truck> tripList, OnEditClickListener editClickListener, OnDeleteClickListener deleteClickListener) {
         this.context = context;
         this.tripList = tripList;
         this.editClickListener = editClickListener;
-
+        this.deleteClickListener = deleteClickListener;
     }
+
     public interface OnEditClickListener {
         void onEditClick(int position);
+    }
+
+    public interface OnDeleteClickListener {
+        void onDeleteClick(int position);
     }
 
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(context).inflate(R.layout.item_party, parent, false);
+        // MaterialCardView needs the RecyclerView's Material Components themed context.
+        View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_party, parent, false);
         return new ViewHolder(view);
     }
 
@@ -48,6 +54,11 @@ public class TruckAdapter extends RecyclerView.Adapter<TruckAdapter.ViewHolder> 
         holder.iv_editButton.setOnClickListener(v -> {
             if (editClickListener != null) {
                 editClickListener.onEditClick(position);
+            }
+        });
+        holder.iv_deleteButton.setOnClickListener(v -> {
+            if (deleteClickListener != null) {
+                deleteClickListener.onDeleteClick(holder.getAdapterPosition());
             }
         });
 
@@ -67,7 +78,7 @@ public class TruckAdapter extends RecyclerView.Adapter<TruckAdapter.ViewHolder> 
     public static class ViewHolder extends RecyclerView.ViewHolder {
         TextView tv_pageNumber, tv_partyName;
 
-        ImageView iv_editButton;
+        ImageView iv_editButton, iv_deleteButton;
         LinearLayout ll_item;
 
         public ViewHolder(@NonNull View itemView) {
@@ -75,6 +86,7 @@ public class TruckAdapter extends RecyclerView.Adapter<TruckAdapter.ViewHolder> 
             tv_pageNumber = itemView.findViewById(R.id.tv_pageNumber);
             tv_partyName = itemView.findViewById(R.id.tv_partyName);
             iv_editButton = itemView.findViewById(R.id.editButton);
+            iv_deleteButton = itemView.findViewById(R.id.deleteButton);
             ll_item = itemView.findViewById(R.id.ll_item);
         }
     }

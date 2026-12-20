@@ -34,12 +34,21 @@ public class Truck {
     }
 
     public String getTruckNumber() {
-        return TruckNumber;
+        if (TruckNumber != null) return TruckNumber;
+        if (truckNumber != null) return truckNumber;
+        return name;
     }
 
     public void setTruckNumber(String truckNumber) {
         this.TruckNumber = truckNumber;
+        this.truckNumber = truckNumber;
     }
+
+    // Web master compatible field (lower camel case).
+    private String truckNumber;
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    private String name;
 
     public boolean isSelfOwned() {
         return selfOwned;

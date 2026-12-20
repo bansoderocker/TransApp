@@ -19,11 +19,13 @@ public class ProprietorAdapter extends RecyclerView.Adapter<ProprietorAdapter.Vi
     private final Context context;
     private final List<Proprietor> proprietorList;
     private final OnEditClickListener editClickListener;
+    private final OnDeleteClickListener deleteClickListener;
 
-    public ProprietorAdapter(Context context, List<Proprietor> proprietorList, OnEditClickListener editClickListener) {
+    public ProprietorAdapter(Context context, List<Proprietor> proprietorList, OnEditClickListener editClickListener, OnDeleteClickListener deleteClickListener) {
         this.context = context;
         this.proprietorList = proprietorList;
         this.editClickListener = editClickListener;
+        this.deleteClickListener = deleteClickListener;
     }
 
     public interface OnEditClickListener {
@@ -48,7 +50,12 @@ public class ProprietorAdapter extends RecyclerView.Adapter<ProprietorAdapter.Vi
                 editClickListener.onEditClick(position);
             }
         });
+        holder.iv_deleteButton.setOnClickListener(v -> {
+            if (deleteClickListener != null) deleteClickListener.onDeleteClick(holder.getAdapterPosition());
+        });
     }
+
+    public interface OnDeleteClickListener { void onDeleteClick(int position); }
 
     @Override
     public int getItemCount() {
@@ -58,6 +65,7 @@ public class ProprietorAdapter extends RecyclerView.Adapter<ProprietorAdapter.Vi
     public static class ViewHolder extends RecyclerView.ViewHolder {
         TextView tv_proprietorName, tv_contactNumber,tv_address;
         ImageView iv_editButton;
+        ImageView iv_deleteButton;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -65,6 +73,7 @@ public class ProprietorAdapter extends RecyclerView.Adapter<ProprietorAdapter.Vi
             tv_contactNumber = itemView.findViewById(R.id.tv_contactNumber);
             tv_address = itemView.findViewById(R.id.tv_address);
             iv_editButton = itemView.findViewById(R.id.editButton);
+            iv_deleteButton = itemView.findViewById(R.id.deleteButton);
         }
     }
 }

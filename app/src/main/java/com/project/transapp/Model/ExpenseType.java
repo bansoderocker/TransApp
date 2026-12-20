@@ -6,6 +6,10 @@ public class ExpenseType {
     private String Type; // Added 'type' (Credit/Debit)
 
     private String CreatedOn;
+    private String key;
+    private String text;
+    private String type;
+    private String createdOn;
 
     public ExpenseType() {
         // Default constructor for Firebase
@@ -19,34 +23,38 @@ public class ExpenseType {
     }
 
     public String getKey() {
-        return Key;
+        return Key != null ? Key : key;
     }
 
     public void setKey(String key) {
         this.Key = key;
+        this.key = key;
     }
 
     public String getText() {
-        return Text;
+        return Text != null ? Text : text;
     }
 
     public void setText(String text) {
         this.Text = text;
+        this.text = text;
     }
 
     public String getType() {
-        return Type;
+        return Type != null ? Type : type;
     }
 
     public void setType(String type) {
         this.Type = type;
+        this.type = type;
     }
 
     public String getCreatedOn() {
-        return CreatedOn;
+        return CreatedOn != null ? CreatedOn : createdOn;
     }
 
     public void setCreatedOn(String createdOn) {
         this.CreatedOn = createdOn;
+        this.createdOn = createdOn;
     }
 }

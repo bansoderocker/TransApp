@@ -23,6 +23,10 @@ public class Driver {
         return key;
     }
 
+    public void setKey(String key) {
+        this.key = key;
+    }
+
     public String getDriverName() {
         return driverName;
     }

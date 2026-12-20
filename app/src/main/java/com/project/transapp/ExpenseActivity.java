@@ -13,6 +13,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
@@ -39,6 +41,8 @@ public class ExpenseActivity extends AppCompatActivity {
     private DatabaseReference databaseReference;
     private String selectedKey = null; // Track if editing an item
     private  Spinner spinnerExpenseType;
+    private MaterialCardView formCard;
+    private FloatingActionButton addFab;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,6 +52,10 @@ public class ExpenseActivity extends AppCompatActivity {
         etExpenseName = findViewById(R.id.et_Expense_name);
         btnSubmit = findViewById(R.id.btn_submit_party);
         recyclerView = findViewById(R.id.recyclerView);
+        formCard = findViewById(R.id.expense_form_card);
+        addFab = findViewById(R.id.fab_add_expense);
+        formCard.setVisibility(android.view.View.GONE);
+        addFab.setOnClickListener(v -> { clearForm(); formCard.setVisibility(android.view.View.VISIBLE); addFab.setVisibility(android.view.View.GONE); });
 
         spinnerExpenseType = findViewById(R.id.spinnerExpenseType);
 
@@ -106,6 +114,7 @@ public class ExpenseActivity extends AppCompatActivity {
                     Toast.makeText(this, "Expense added", Toast.LENGTH_SHORT).show();
                     etExpenseName.setText("");
                     spinnerExpenseType.setSelection(0);
+                    formCard.setVisibility(android.view.View.GONE); addFab.setVisibility(android.view.View.VISIBLE);
                     //etExpenseType.setText("");
                 }
             });
@@ -121,6 +130,7 @@ public class ExpenseActivity extends AppCompatActivity {
                 etExpenseName.setText("");
                 spinnerExpenseType.setSelection(0);
                 btnSubmit.setText("Add Expense");
+                formCard.setVisibility(android.view.View.GONE); addFab.setVisibility(android.view.View.VISIBLE);
             }
         });
     }
@@ -133,6 +143,9 @@ public class ExpenseActivity extends AppCompatActivity {
                 for (DataSnapshot data : snapshot.getChildren()) {
                     ExpenseType expenseType = data.getValue(ExpenseType.class);
                     if (expenseType != null) {
+                        if (expenseType.getKey() == null || expenseType.getKey().trim().isEmpty()) {
+                            expenseType.setKey(data.getKey());
+                        }
                         expenseTypeList.add(expenseType);
                     }
                 }
@@ -153,5 +166,8 @@ public class ExpenseActivity extends AppCompatActivity {
         //   etExpenseType.setText(expenseType.getType());
         selectedKey = expenseType.getKey();
         btnSubmit.setText("Update Expense");
+        formCard.setVisibility(android.view.View.VISIBLE); addFab.setVisibility(android.view.View.GONE);
     }
+
+    private void clearForm() { selectedKey = null; etExpenseName.setText(""); spinnerExpenseType.setSelection(0); btnSubmit.setText("Add Expense"); }
 }

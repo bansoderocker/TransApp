@@ -1,30 +1,96 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/ll_item"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="8dp"
+    android:layout_marginHorizontal="4dp"
+    android:layout_marginVertical="5dp"
     android:background="@drawable/border"
-    android:orientation="horizontal">
+    android:gravity="center_vertical"
+    android:minHeight="64dp"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="8dp">
 
-    <TextView
-        android:id="@+id/tv_pageNumber"
-        android:layout_width="50dp"
-        android:layout_height="wrap_content"
-        android:paddingStart="10dp"
-        android:textColor="@color/black" />
-
-    <TextView
-        android:id="@+id/tv_partyName"
-        android:layout_width="match_parent"
+    <!-- Party name (+ optional remark, hidden by default) -->
+    <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:textColor="@color/black" />
+        android:orientation="vertical">
 
+        <TextView
+            android:id="@+id/tv_partyName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_remark"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- Page number in a circle -->
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="8dp"
+        app:cardBackgroundColor="@color/card_background"
+        app:cardCornerRadius="20dp"
+        app:cardElevation="0dp"
+        app:strokeColor="@color/purple_700"
+        app:strokeWidth="1.5dp">
+
+        <TextView
+            android:id="@+id/tv_pageNumber"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/purple_700"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Edit -->
     <ImageView
         android:id="@+id/editButton"
-        android:layout_width="50dp"
-        android:layout_height="wrap_content"
-        android:src="@drawable/outline_edit_24" />
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="4dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="Edit party"
+        android:focusable="true"
+        android:padding="10dp"
+        android:src="@drawable/outline_edit_24"
+        android:tint="@color/purple_700" />
 
+    <!-- Delete (new view: add a click listener for @+id/deleteButton in your adapter) -->
+    <ImageView
+        android:id="@+id/deleteButton"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="Delete party"
+        android:focusable="true"
+        android:padding="10dp"
+        android:src="@drawable/outline_delete_24"
+        android:tint="@android:color/holo_red_dark" />
 </LinearLayout>

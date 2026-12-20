@@ -2,6 +2,7 @@ package com.project.transapp;
 
 import android.annotation.SuppressLint;
 import android.os.Bundle;
+import android.view.View;
 
 import android.widget.TextView;
 import android.widget.Toast;
@@ -12,6 +13,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
@@ -33,6 +36,8 @@ public class DriverActivity extends AppCompatActivity {
     private TextInputEditText etDriverName, etLicenseNumber, etContactNumber;
     private TextView tv_Key;
     private MaterialButton btnSubmit;
+    private MaterialCardView formCard;
+    private FloatingActionButton addFab;
     private RecyclerView recyclerView;
     private DatabaseReference databaseReference;
     private DriverAdapter adapter;
@@ -49,6 +54,10 @@ public class DriverActivity extends AppCompatActivity {
         etLicenseNumber = findViewById(R.id.et_license_number);
         etContactNumber = findViewById(R.id.et_contact_number);
         btnSubmit = findViewById(R.id.btn_submit_driver);
+        formCard = findViewById(R.id.driver_form_card);
+        addFab = findViewById(R.id.fab_add_driver);
+        formCard.setVisibility(View.GONE);
+        addFab.setOnClickListener(v -> { clearForm(); formCard.setVisibility(View.VISIBLE); addFab.setVisibility(View.GONE); });
 
         databaseReference = FirebaseDatabase.getInstance().getReference("driver");
         recyclerView = findViewById(R.id.recyclerView);
@@ -87,6 +96,7 @@ public class DriverActivity extends AppCompatActivity {
                         etContactNumber.setText("");
                         tv_Key.setText("");
                         btnSubmit.setText("ADD DRIVER");
+                        formCard.setVisibility(View.GONE); addFab.setVisibility(View.VISIBLE);
                     } else {
                         Toast.makeText(DriverActivity.this, "Failed to add driver", Toast.LENGTH_SHORT).show();
                     }
@@ -104,8 +114,12 @@ public class DriverActivity extends AppCompatActivity {
                 driverList.clear();
                 for (DataSnapshot dataSnapshot : snapshot.getChildren()) {
                     Driver driver = dataSnapshot.getValue(Driver.class);
-                    assert driver != null;
-                    driverList.add(driver);
+                    if (driver != null) {
+                        if (driver.getKey() == null || driver.getKey().trim().isEmpty()) {
+                            driver.setKey(dataSnapshot.getKey());
+                        }
+                        driverList.add(driver);
+                    }
                 }
                 adapter.notifyDataSetChanged();
             }
@@ -126,5 +140,8 @@ public class DriverActivity extends AppCompatActivity {
         etContactNumber.setText(obj.getContactNumber());
 
         btnSubmit.setText("UPDATE DRIVER");
+        formCard.setVisibility(View.VISIBLE); addFab.setVisibility(View.GONE);
     }
+
+    private void clearForm() { tv_Key.setText(""); etDriverName.setText(""); etLicenseNumber.setText(""); etContactNumber.setText(""); btnSubmit.setText("ADD DRIVER"); }
 }
