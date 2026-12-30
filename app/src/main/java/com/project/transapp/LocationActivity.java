@@ -1,10 +1,9 @@
 package com.project.transapp;
 
 import android.os.Bundle;
-import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
@@ -35,14 +34,16 @@ public class LocationActivity extends AppCompatActivity {
     private FloatingActionButton add;
     private TextInputEditText name;
     private String editKey;
+    private LoadingSkeleton.Controller loadingSkeleton;
 
     @Override protected void onCreate(Bundle state) {
-        super.onCreate(state); setContentView(R.layout.activity_location);
-        locations = FirebaseDatabase.getInstance().getReference("location");
+        super.onCreate(state); setContentView(R.layout.activity_location); SystemBarInsets.apply(this);
+        CompanyManager.getInstance().showCompanyBanner(this);
+        locations = CompanyManager.getInstance().getCompanyReference("location");
         form = findViewById(R.id.location_form_card); add = findViewById(R.id.location_add); name = findViewById(R.id.location_name);
         MaterialButton save = findViewById(R.id.location_save), cancel = findViewById(R.id.location_cancel);
         RecyclerView list = findViewById(R.id.location_list); list.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new LocationAdapter(); list.setAdapter(adapter); form.setVisibility(View.GONE);
+        adapter = new LocationAdapter(); list.setAdapter(adapter); loadingSkeleton = LoadingSkeleton.wrap(list); form.setVisibility(View.GONE);
         add.setOnClickListener(v -> openAdd()); cancel.setOnClickListener(v -> closeForm()); save.setOnClickListener(v -> save());
         listener = new ValueEventListener() {
             @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -55,10 +56,11 @@ public class LocationActivity extends AppCompatActivity {
                     if (value != null && child.getKey() != null) items.add(new LocationItem(child.getKey(), value));
                 }
                 adapter.notifyDataSetChanged();
+                loadingSkeleton.hide();
             }
-            @Override public void onCancelled(@NonNull DatabaseError error) { Toast.makeText(LocationActivity.this, "Could not load locations", Toast.LENGTH_SHORT).show(); }
+            @Override public void onCancelled(@NonNull DatabaseError error) { loadingSkeleton.hide(); Toast.makeText(LocationActivity.this, "Could not load locations", Toast.LENGTH_SHORT).show(); }
         };
-        locations.addValueEventListener(listener);
+        CompanyManager.getInstance().addTrackedListener(locations, listener);
     }
     private void openAdd() { editKey = null; name.setText(""); findViewById(R.id.location_save).setContentDescription("Add location"); form.setVisibility(View.VISIBLE); add.setVisibility(View.GONE); }
     private void closeForm() { form.setVisibility(View.GONE); add.setVisibility(View.VISIBLE); }
@@ -68,6 +70,7 @@ public class LocationActivity extends AppCompatActivity {
         DatabaseReference target = editKey == null ? locations.push() : locations.child(editKey);
         Map<String,Object> fields = new HashMap<>(); fields.put("name", value); fields.put("locationName", value);
         if (editKey == null) fields.put("key", target.getKey());
+        CompanyManager.attachAuditFields(fields, editKey == null);
         target.updateChildren(fields).addOnCompleteListener(task -> {
             if (task.isSuccessful()) { closeForm(); Toast.makeText(this, "Location saved", Toast.LENGTH_SHORT).show(); }
             else Toast.makeText(this, "Could not save location", Toast.LENGTH_SHORT).show();
@@ -76,20 +79,34 @@ public class LocationActivity extends AppCompatActivity {
     private void edit(LocationItem item) { editKey = item.id; name.setText(item.name); form.setVisibility(View.VISIBLE); add.setVisibility(View.GONE); }
     private void softDelete(LocationItem item) {
         new AlertDialog.Builder(this).setTitle("Delete location").setMessage("Hide " + item.name + "?")
-            .setNegativeButton("Cancel", null).setPositiveButton("Delete", (d,w) -> locations.child(item.id).updateChildren(java.util.Collections.singletonMap("isdelete", 1))) .show();
+                .setNegativeButton("Cancel", null).setPositiveButton("Delete", (d,w) -> locations.child(item.id).updateChildren(CompanyManager.auditUpdate("isdelete", 1))) .show();
     }
-    @Override protected void onDestroy() { if (listener != null) locations.removeEventListener(listener); super.onDestroy(); }
+    @Override protected void onDestroy() { CompanyManager.getInstance().removeTrackedListeners(locations); super.onDestroy(); }
     private static class LocationItem { final String id,name; LocationItem(String id,String name){this.id=id;this.name=name;} }
+
+    /** Rows come from res/layout/item_location.xml; click listeners are set once per holder, not on every bind. */
     private class LocationAdapter extends RecyclerView.Adapter<LocationAdapter.Holder> {
-        @NonNull @Override public Holder onCreateViewHolder(@NonNull ViewGroup parent,int type) {
-            LinearLayout row=new LinearLayout(parent.getContext()); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(16,8,8,8);
-            TextView title=new TextView(parent.getContext()); title.setTextSize(16); row.addView(title,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
-            MaterialButton edit=new MaterialButton(parent.getContext()); edit.setText("Edit"); row.addView(edit);
-            MaterialButton delete=new MaterialButton(parent.getContext()); delete.setText("Delete"); row.addView(delete);
-            return new Holder(row,title,edit,delete);
+        @NonNull @Override public Holder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
+            View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_location, parent, false);
+            return new Holder(view);
         }
-        @Override public void onBindViewHolder(@NonNull Holder h,int pos){ LocationItem item=items.get(pos); h.title.setText(item.name); h.edit.setOnClickListener(v->edit(item)); h.delete.setOnClickListener(v->softDelete(item)); }
-        @Override public int getItemCount(){return items.size();}
-        class Holder extends RecyclerView.ViewHolder { TextView title; MaterialButton edit,delete; Holder(View v,TextView t,MaterialButton e,MaterialButton d){super(v);title=t;edit=e;delete=d;} }
+        @Override public void onBindViewHolder(@NonNull Holder h, int pos) { h.title.setText(items.get(pos).name); }
+        @Override public int getItemCount() { return items.size(); }
+
+        class Holder extends RecyclerView.ViewHolder {
+            final TextView title;
+            Holder(@NonNull View v) {
+                super(v);
+                title = v.findViewById(R.id.tv_location_name);
+                v.findViewById(R.id.btn_location_edit).setOnClickListener(x -> {
+                    int p = getAdapterPosition();
+                    if (p != RecyclerView.NO_POSITION) edit(items.get(p));
+                });
+                v.findViewById(R.id.btn_location_delete).setOnClickListener(x -> {
+                    int p = getAdapterPosition();
+                    if (p != RecyclerView.NO_POSITION) softDelete(items.get(p));
+                });
+            }
+        }
     }
 }

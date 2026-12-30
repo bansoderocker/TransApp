@@ -44,7 +44,9 @@ public final class AppLogger {
             log.put("userId", "");
         }
 
-        DatabaseReference logs = FirebaseDatabase.getInstance().getReference("logs");
+        if (!CompanyManager.getInstance().hasActiveCompany()) return;
+        DatabaseReference logs = CompanyManager.getInstance().getCompanyReference("logs");
+        CompanyManager.attachAuditFields(log, true);
         logs.push().setValue(log);
     }
 

@@ -13,6 +13,12 @@
         android:theme="@style/Theme.TransApp" >
 
         <activity
+            android:name=".TransactionActivity"
+            android:exported="false" />
+        <activity
+            android:name=".InformationActivity"
+            android:exported="false" />
+        <activity
             android:name=".SmsLogsActivity"
             android:exported="false" />
         <activity
@@ -42,6 +48,21 @@
             android:exported="false" />
         <activity
             android:name=".LoginActivity"
+            android:exported="false" />
+        <activity
+            android:name=".RegisterCompanyActivity"
+            android:exported="false" />
+        <activity
+            android:name=".CompanySelectionActivity"
+            android:exported="false" />
+        <activity
+            android:name=".MembersActivity"
+            android:exported="false" />
+        <activity
+            android:name=".CompanyRequestsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".CompanyProfileActivity"
             android:exported="false" />
         <activity
             android:name=".MainActivity"

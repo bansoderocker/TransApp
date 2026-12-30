@@ -6,6 +6,8 @@ public class Proprietor {
     private String contactNumber;
     private String address;
     private String createdOn;
+    private String createdBy;
+    private String modifiedBy;
 
     // ✅ Default constructor (required for Firebase)
     public Proprietor() {
@@ -60,4 +62,8 @@ public class Proprietor {
     public void setCreatedOn(String createdOn) {
         this.createdOn = createdOn;
     }
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String value) { createdBy = value; }
+    public String getModifiedBy() { return modifiedBy; }
+    public void setModifiedBy(String value) { modifiedBy = value; }
 }

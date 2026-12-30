@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_transaction"
+        android:icon="@drawable/ic_transaction_24"
+        android:title="Transaction" />
+
+    <item
+        android:id="@+id/nav_view_bill"
+        android:icon="@drawable/ic_bill_24"
+        android:title="View Bill" />
+
+    <item
+        android:id="@+id/nav_master"
+        android:icon="@drawable/ic_master_24"
+        android:title="Master" />
+</menu>

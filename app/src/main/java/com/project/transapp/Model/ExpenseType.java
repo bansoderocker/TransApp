@@ -10,6 +10,8 @@ public class ExpenseType {
     private String text;
     private String type;
     private String createdOn;
+    private String createdBy;
+    private String modifiedBy;
 
     public ExpenseType() {
         // Default constructor for Firebase
@@ -57,4 +59,8 @@ public class ExpenseType {
         this.CreatedOn = createdOn;
         this.createdOn = createdOn;
     }
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String value) { createdBy = value; }
+    public String getModifiedBy() { return modifiedBy; }
+    public void setModifiedBy(String value) { modifiedBy = value; }
 }

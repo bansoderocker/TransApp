@@ -29,7 +29,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
@@ -41,6 +43,7 @@ public class ProprietorActivity extends AppCompatActivity {
     private MaterialCardView formCard;
     private FloatingActionButton addFab;
     private RecyclerView recyclerView;
+    private LoadingSkeleton.Controller loadingSkeleton;
     private DatabaseReference databaseReference;
     private ProprietorAdapter adapter;
     private List<Proprietor> proprietorList;
@@ -49,6 +52,8 @@ public class ProprietorActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_propriter);
+        SystemBarInsets.apply(this);
+        CompanyManager.getInstance().showCompanyBanner(this);
 
         // Initialize Views
         tv_Key = findViewById(R.id.tv_key);
@@ -66,7 +71,7 @@ public class ProprietorActivity extends AppCompatActivity {
             etProprietorName.requestFocus();
         });
 
-        databaseReference = FirebaseDatabase.getInstance().getReference("proprietor");
+        databaseReference = CompanyManager.getInstance().getCompanyReference("proprietor");
         recyclerView = findViewById(R.id.recyclerView);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
 
@@ -95,10 +100,14 @@ public class ProprietorActivity extends AppCompatActivity {
                     if (!existingKey.isEmpty()) key = existingKey;
 
                     // Create Proprietor Object
-                    Proprietor proprietor = new Proprietor(key, proprietorName, contactNumber, address,createdOn);
-
-                    // Insert into Firebase
-                    databaseReference.child(key).setValue(proprietor).addOnCompleteListener(task -> {
+                    Map<String, Object> proprietor = new HashMap<>();
+                    proprietor.put("key", key);
+                    proprietor.put("proprietorName", proprietorName);
+                    proprietor.put("contactNumber", contactNumber);
+                    proprietor.put("address", address);
+                    if (existingKey.isEmpty()) proprietor.put("createdOn", createdOn);
+                    CompanyManager.attachAuditFields(proprietor, existingKey.isEmpty());
+                    databaseReference.child(key).updateChildren(proprietor).addOnCompleteListener(task -> {
                         if (task.isSuccessful()) {
                             Toast.makeText(ProprietorActivity.this, "Proprietor Added Successfully!", Toast.LENGTH_SHORT).show();
                             etProprietorName.setText("");
@@ -120,9 +129,10 @@ public class ProprietorActivity extends AppCompatActivity {
         // Inflate MaterialCardView rows with the activity's themed context.
         adapter = new ProprietorAdapter(this, proprietorList, position -> onEdit(position), this::onDelete);
         recyclerView.setAdapter(adapter);
+        loadingSkeleton = LoadingSkeleton.wrap(recyclerView);
 
         // Fetch data from Firebase and sort
-        databaseReference.addValueEventListener(new ValueEventListener() {
+        CompanyManager.getInstance().addTrackedListener(databaseReference, new ValueEventListener() {
             @SuppressLint("NotifyDataSetChanged")
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -149,13 +159,20 @@ public class ProprietorActivity extends AppCompatActivity {
 
                 proprietorList.addAll(tempProprietorList);
                 adapter.notifyDataSetChanged();
+                loadingSkeleton.hide();
             }
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) {
+                loadingSkeleton.hide();
                 Log.e("FirebaseError", "Data fetch cancelled", error.toException());
             }
         });
+    }
+
+    @Override protected void onDestroy() {
+        CompanyManager.getInstance().removeTrackedListeners(databaseReference);
+        super.onDestroy();
     }
 
 
@@ -194,7 +211,7 @@ public class ProprietorActivity extends AppCompatActivity {
                         Toast.makeText(this, "Cannot delete: proprietor key is missing", Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    databaseReference.child(key).updateChildren(java.util.Collections.singletonMap("isdelete", 1)).addOnCompleteListener(task -> {
+                    databaseReference.child(key).updateChildren(CompanyManager.auditUpdate("isdelete", 1)).addOnCompleteListener(task -> {
                         Toast.makeText(this, task.isSuccessful() ? "Proprietor deleted" : "Failed to delete proprietor", Toast.LENGTH_SHORT).show();
                     });
                 }).show();

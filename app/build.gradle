@@ -3,21 +3,37 @@ plugins {
     id 'com.google.gms.google-services'
 }
 
+def releasePasswordFile = file("release-signing.pass")
+def releasePassword = releasePasswordFile.exists()
+        ? releasePasswordFile.getText("UTF-8").trim()
+        : System.getenv("TRANSAPP_UPLOAD_KEY_PASSWORD")
+
 android {
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.project.transapp"
         minSdk 24
-        targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        targetSdk 36
+        versionCode 4
+        versionName "1.0.3"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        release {
+            storeFile file("upload-key.p12")
+            storeType "PKCS12"
+            storePassword releasePassword
+            keyAlias "transapp-upload"
+            keyPassword releasePassword
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

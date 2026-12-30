@@ -20,6 +20,8 @@ public class AppLogsActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_app_logs);
+        SystemBarInsets.apply(this);
+        CompanyManager.getInstance().showCompanyBanner(this);
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) {
@@ -30,7 +32,7 @@ public class AppLogsActivity extends AppCompatActivity {
 
         TextView content = findViewById(R.id.logs_content);
         content.setText("Loading logs");
-        logsReference = FirebaseDatabase.getInstance().getReference("logs");
+        logsReference = CompanyManager.getInstance().getCompanyReference("logs");
         logsListener = new ValueEventListener() {
             @Override public void onDataChange(DataSnapshot snapshot) {
                 StringBuilder result = new StringBuilder();

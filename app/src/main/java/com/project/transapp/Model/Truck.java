@@ -4,6 +4,8 @@ public class Truck {
     private String TruckNumber;
     private String remark;
     private boolean selfOwned; // true = Self Owned, false = Other Owner
+    private String createdBy;
+    private String modifiedBy;
 
 
     // Required empty constructor for Firebase
@@ -53,6 +55,10 @@ public class Truck {
     public boolean isSelfOwned() {
         return selfOwned;
     }
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String value) { createdBy = value; }
+    public String getModifiedBy() { return modifiedBy; }
+    public void setModifiedBy(String value) { modifiedBy = value; }
 
     public void setSelfOwned(boolean selfOwned) {
         this.selfOwned = selfOwned;

@@ -33,6 +33,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
@@ -46,6 +48,7 @@ public class TruckActivity extends AppCompatActivity {
     private FloatingActionButton addFab;
     private DatabaseReference databaseReference;
     private TruckAdapter adapter;
+    private LoadingSkeleton.Controller loadingSkeleton;
 
     private List<Truck> truckList;
 
@@ -53,6 +56,8 @@ public class TruckActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_truck);
+        SystemBarInsets.apply(this);
+        CompanyManager.getInstance().showCompanyBanner(this);
         // Initialize Views
         etTruckNumber = findViewById(R.id.et_truck_number);
         etRemark = findViewById(R.id.et_remark);
@@ -63,7 +68,7 @@ public class TruckActivity extends AppCompatActivity {
         addFab = findViewById(R.id.fab_add_truck);
         formCard.setVisibility(View.GONE);
         addFab.setOnClickListener(v -> { clearForm(); formCard.setVisibility(View.VISIBLE); addFab.setVisibility(View.GONE); });
-        databaseReference = FirebaseDatabase.getInstance().getReference("truck");
+        databaseReference = CompanyManager.getInstance().getCompanyReference("truck");
         RecyclerView recyclerView = findViewById(R.id.recyclerView);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
 
@@ -89,10 +94,15 @@ public class TruckActivity extends AppCompatActivity {
                     Toast.makeText(getApplicationContext(), "key " + key, Toast.LENGTH_SHORT).show();
 
                     // Create Truck Object
-                    Truck truck = new Truck(key, TruckNumber, remark, isSelfOwned);
-
-                    // Insert into Firebase
-                    databaseReference.child(key).setValue(truck).addOnCompleteListener(task -> {
+                    Map<String, Object> truck = new HashMap<>();
+                    truck.put("key", key);
+                    truck.put("TruckNumber", TruckNumber);
+                    truck.put("truckNumber", TruckNumber);
+                    truck.put("name", TruckNumber);
+                    truck.put("remark", remark);
+                    truck.put("selfOwned", isSelfOwned);
+                    CompanyManager.attachAuditFields(truck, existingKey.isEmpty());
+                    databaseReference.child(key).updateChildren(truck).addOnCompleteListener(task -> {
                         if (task.isSuccessful()) {
                             Toast.makeText(getApplicationContext(), "Truck Added Successfully!", Toast.LENGTH_SHORT).show();
                             etTruckNumber.setText("");
@@ -114,8 +124,9 @@ public class TruckActivity extends AppCompatActivity {
         truckList = new ArrayList<>();
         adapter = new TruckAdapter(this, truckList, position -> onEdit(position), position -> onDelete(position));
         recyclerView.setAdapter(adapter);
+        loadingSkeleton = LoadingSkeleton.wrap(recyclerView);
 
-        databaseReference.addValueEventListener(new ValueEventListener() {
+        CompanyManager.getInstance().addTrackedListener(databaseReference, new ValueEventListener() {
             @SuppressLint("NotifyDataSetChanged")
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -131,13 +142,19 @@ public class TruckActivity extends AppCompatActivity {
                     }
                 }
                 adapter.notifyDataSetChanged();
+                loadingSkeleton.hide();
             }
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) {
-
+                loadingSkeleton.hide();
             }
         });
+    }
+
+    @Override protected void onDestroy() {
+        CompanyManager.getInstance().removeTrackedListeners(databaseReference);
+        super.onDestroy();
     }
 
     @SuppressLint("SetTextI18n")

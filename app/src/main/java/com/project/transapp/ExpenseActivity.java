@@ -26,9 +26,11 @@ import com.project.transapp.Model.ExpenseType;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 public class ExpenseActivity extends AppCompatActivity {
@@ -43,11 +45,14 @@ public class ExpenseActivity extends AppCompatActivity {
     private  Spinner spinnerExpenseType;
     private MaterialCardView formCard;
     private FloatingActionButton addFab;
+    private LoadingSkeleton.Controller loadingSkeleton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_expense);
+        SystemBarInsets.apply(this);
+        CompanyManager.getInstance().showCompanyBanner(this);
 
         etExpenseName = findViewById(R.id.et_Expense_name);
         btnSubmit = findViewById(R.id.btn_submit_party);
@@ -69,11 +74,12 @@ public class ExpenseActivity extends AppCompatActivity {
         spinnerExpenseType.setAdapter(adapter_dd);
 
 
-        databaseReference = FirebaseDatabase.getInstance().getReference("expenseType");
+        databaseReference = CompanyManager.getInstance().getCompanyReference("expenseType");
         expenseTypeList = new ArrayList<>();
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         adapter = new ExpenseTypeAdapter(this, expenseTypeList, position -> editExpenseType(position));
         recyclerView.setAdapter(adapter);
+        loadingSkeleton = LoadingSkeleton.wrap(recyclerView);
 
         loadExpenseTypes();
 
@@ -107,9 +113,14 @@ public class ExpenseActivity extends AppCompatActivity {
 
     private void addExpenseType(String name, String type, String createdOn) {
         String key = databaseReference.push().getKey();
-        ExpenseType expenseType = new ExpenseType(key, name, type, createdOn);
         if (key != null) {
-            databaseReference.child(key).setValue(expenseType).addOnCompleteListener(task -> {
+            Map<String, Object> fields = new HashMap<>();
+            fields.put("key", key); fields.put("Key", key);
+            fields.put("text", name); fields.put("Text", name);
+            fields.put("type", type); fields.put("Type", type);
+            fields.put("createdOn", createdOn); fields.put("CreatedOn", createdOn);
+            CompanyManager.attachAuditFields(fields, true);
+            databaseReference.child(key).updateChildren(fields).addOnCompleteListener(task -> {
                 if (task.isSuccessful()) {
                     Toast.makeText(this, "Expense added", Toast.LENGTH_SHORT).show();
                     etExpenseName.setText("");
@@ -122,8 +133,11 @@ public class ExpenseActivity extends AppCompatActivity {
     }
 
     private void updateExpenseType(String key, String name, String type, String createdOn) {
-        ExpenseType updatedExpense = new ExpenseType(key, name, type, createdOn);
-        databaseReference.child(key).setValue(updatedExpense).addOnCompleteListener(task -> {
+        Map<String, Object> fields = new HashMap<>();
+        fields.put("text", name); fields.put("Text", name);
+        fields.put("type", type); fields.put("Type", type);
+        CompanyManager.attachAuditFields(fields, false);
+        databaseReference.child(key).updateChildren(fields).addOnCompleteListener(task -> {
             if (task.isSuccessful()) {
                 Toast.makeText(this, "Expense updated", Toast.LENGTH_SHORT).show();
                 selectedKey = null;
@@ -136,7 +150,7 @@ public class ExpenseActivity extends AppCompatActivity {
     }
 
     private void loadExpenseTypes() {
-        databaseReference.addValueEventListener(new ValueEventListener() {
+        CompanyManager.getInstance().addTrackedListener(databaseReference, new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
                 expenseTypeList.clear();
@@ -150,13 +164,20 @@ public class ExpenseActivity extends AppCompatActivity {
                     }
                 }
                 adapter.notifyDataSetChanged();
+                loadingSkeleton.hide();
             }
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) {
+                loadingSkeleton.hide();
                 Toast.makeText(ExpenseActivity.this, "Failed to load data", Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    @Override protected void onDestroy() {
+        CompanyManager.getInstance().removeTrackedListeners(databaseReference);
+        super.onDestroy();
     }
 
     private void editExpenseType(int position) {

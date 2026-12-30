@@ -51,6 +51,17 @@
                 android:textSize="13sp" />
 
             <TextView
+                android:id="@+id/tv_bank_ref"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/tv_bank_remark"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -87,6 +98,20 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>
+
+        <!-- Edit -->
+        <ImageView
+            android:id="@+id/btn_bank_edit"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="4dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="Edit transaction"
+            android:focusable="true"
+            android:padding="10dp"
+            android:src="@drawable/outline_edit_24"
+            app:tint="@color/purple_700" />
 
         <!-- Delete (uses outline_delete_24 from the earlier party-row step) -->
         <ImageView

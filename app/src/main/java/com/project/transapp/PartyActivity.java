@@ -23,6 +23,9 @@ import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 import com.project.transapp.Adapter.PartyAdapter;
 import com.project.transapp.Model.Party;
+
+import java.util.HashMap;
+import java.util.Map;
 import com.project.transapp.Model.Truck;
 
 import java.text.SimpleDateFormat;
@@ -43,6 +46,7 @@ public class PartyActivity extends AppCompatActivity {
     private MaterialCardView formCard;
     private FloatingActionButton addFab;
     private RecyclerView recyclerView;
+    private LoadingSkeleton.Controller loadingSkeleton;
     private DatabaseReference databaseReference;
     private PartyAdapter adapter;
 
@@ -52,6 +56,8 @@ public class PartyActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_party);
+        SystemBarInsets.apply(this);
+        CompanyManager.getInstance().showCompanyBanner(this);
 
         // Initialize Views
         tv_Key = findViewById(R.id.tv_key);
@@ -71,7 +77,8 @@ public class PartyActivity extends AppCompatActivity {
 
         btnClear.setOnClickListener(v -> clearForm());
 
-        databaseReference = FirebaseDatabase.getInstance().getReference("party");
+        CompanyManager.getInstance().init(this);
+        databaseReference = CompanyManager.getInstance().getCompanyReference("party");
         recyclerView = findViewById(R.id.recyclerView);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
 
@@ -88,17 +95,21 @@ public class PartyActivity extends AppCompatActivity {
                     Toast.makeText(PartyActivity.this, "Please fill all fields", Toast.LENGTH_SHORT).show();
                 } else {
 
-                    // TODO: Save data to database or perform required action
                     String key = "party-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
-
                     String createdOn = new SimpleDateFormat("MM/dd/yyyy HH:mm:ss", Locale.getDefault()).format(new Date());
-                    if (!existingKey.isEmpty()) key = existingKey;
+                    boolean isNew = existingKey.isEmpty();
+                    if (!isNew) key = existingKey;
 
-                    // Create Party Object
-                    Party party = new Party(key, createdOn, pageNumber, partyName, remark);
+                    Map<String, Object> partyMap = new HashMap<>();
+                    partyMap.put("key", key);
+                    partyMap.put("partyName", partyName);
+                    partyMap.put("pageNumber", pageNumber);
+                    partyMap.put("remark", remark);
+                    partyMap.put("createdOn", createdOn);
+                    CompanyManager.attachAuditFields(partyMap, isNew);
 
                     // Insert into Firebase
-                    databaseReference.child(key).setValue(party).addOnCompleteListener(task -> {
+                    databaseReference.child(key).setValue(partyMap).addOnCompleteListener(task -> {
                         if (task.isSuccessful()) {
                             Toast.makeText(PartyActivity.this, "Party Added Successfully!", Toast.LENGTH_SHORT).show();
                             etPartyName.setText("");
@@ -120,8 +131,9 @@ public class PartyActivity extends AppCompatActivity {
         partyList = new ArrayList<>();
         adapter = new PartyAdapter(this, partyList, position -> onEdit(position), position -> onDelete(position));
         recyclerView.setAdapter(adapter);
+        loadingSkeleton = LoadingSkeleton.wrap(recyclerView);
 
-        databaseReference.addValueEventListener(new ValueEventListener() {
+        CompanyManager.getInstance().addTrackedListener(databaseReference, new ValueEventListener() {
             @SuppressLint("NotifyDataSetChanged")
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -146,13 +158,19 @@ public class PartyActivity extends AppCompatActivity {
                 });
                 partyList.addAll(tempPartyList);
                 adapter.notifyDataSetChanged();
+                loadingSkeleton.hide();
             }
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) {
-
+                loadingSkeleton.hide();
             }
         });
+    }
+
+    @Override protected void onDestroy() {
+        CompanyManager.getInstance().removeTrackedListeners(databaseReference);
+        super.onDestroy();
     }
 
     @SuppressLint("SetTextI18n")

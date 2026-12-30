@@ -18,10 +18,20 @@ import java.util.List;
 public class SmsAdapter extends RecyclerView.Adapter<SmsAdapter.ViewHolder> {
     private final Context context;
     private final List<SmsMessage> smsList;
+    private final OnSmsClickListener clickListener;
+
+    public interface OnSmsClickListener {
+        void onSmsClick(SmsMessage sms);
+    }
 
     public SmsAdapter(Context context, List<SmsMessage> smsList) {
+        this(context, smsList, null);
+    }
+
+    public SmsAdapter(Context context, List<SmsMessage> smsList, OnSmsClickListener clickListener) {
         this.context = context;
         this.smsList = smsList;
+        this.clickListener = clickListener;
     }
 
     @NonNull
@@ -48,6 +58,12 @@ public class SmsAdapter extends RecyclerView.Adapter<SmsAdapter.ViewHolder> {
             holder.tvSmsType.setTextColor(Color.parseColor("#2E7D32"));
             holder.tvSmsType.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_arrow_up_24, 0, 0, 0);
         }
+
+        holder.itemView.setOnClickListener(v -> {
+            if (clickListener != null) {
+                clickListener.onSmsClick(sms);
+            }
+        });
     }
 
     @Override

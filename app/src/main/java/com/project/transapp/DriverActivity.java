@@ -28,6 +28,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
@@ -39,6 +41,7 @@ public class DriverActivity extends AppCompatActivity {
     private MaterialCardView formCard;
     private FloatingActionButton addFab;
     private RecyclerView recyclerView;
+    private LoadingSkeleton.Controller loadingSkeleton;
     private DatabaseReference databaseReference;
     private DriverAdapter adapter;
     private List<Driver> driverList;
@@ -48,6 +51,8 @@ public class DriverActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_driver);
+        SystemBarInsets.apply(this);
+        CompanyManager.getInstance().showCompanyBanner(this);
 
         tv_Key = findViewById(R.id.tv_key);
         etDriverName = findViewById(R.id.et_driver_name);
@@ -59,7 +64,7 @@ public class DriverActivity extends AppCompatActivity {
         formCard.setVisibility(View.GONE);
         addFab.setOnClickListener(v -> { clearForm(); formCard.setVisibility(View.VISIBLE); addFab.setVisibility(View.GONE); });
 
-        databaseReference = FirebaseDatabase.getInstance().getReference("driver");
+        databaseReference = CompanyManager.getInstance().getCompanyReference("driver");
         recyclerView = findViewById(R.id.recyclerView);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
 
@@ -86,9 +91,15 @@ public class DriverActivity extends AppCompatActivity {
 
                 if (!existingKey.isEmpty()) key = existingKey;
 
-                Driver driver = new Driver(key, driverName, licenseNumber, contactNumber, createdOn);
+                Map<String, Object> driver = new HashMap<>();
+                driver.put("key", key);
+                driver.put("driverName", driverName);
+                driver.put("licenseNumber", licenseNumber);
+                driver.put("contactNumber", contactNumber);
+                if (existingKey.isEmpty()) driver.put("createdOn", createdOn);
+                CompanyManager.attachAuditFields(driver, existingKey.isEmpty());
 
-                databaseReference.child(key).setValue(driver).addOnCompleteListener(task -> {
+                databaseReference.child(key).updateChildren(driver).addOnCompleteListener(task -> {
                     if (task.isSuccessful()) {
                         Toast.makeText(DriverActivity.this, "Driver Added Successfully!", Toast.LENGTH_SHORT).show();
                         etDriverName.setText("");
@@ -107,8 +118,9 @@ public class DriverActivity extends AppCompatActivity {
         driverList = new ArrayList<>();
         adapter = new DriverAdapter(getApplicationContext(), driverList, position -> onEdit(position));
         recyclerView.setAdapter(adapter);
+        loadingSkeleton = LoadingSkeleton.wrap(recyclerView);
 
-        databaseReference.addValueEventListener(new ValueEventListener() {
+        CompanyManager.getInstance().addTrackedListener(databaseReference, new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
                 driverList.clear();
@@ -122,12 +134,19 @@ public class DriverActivity extends AppCompatActivity {
                     }
                 }
                 adapter.notifyDataSetChanged();
+                loadingSkeleton.hide();
             }
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) {
+                loadingSkeleton.hide();
             }
         });
+    }
+
+    @Override protected void onDestroy() {
+        CompanyManager.getInstance().removeTrackedListeners(databaseReference);
+        super.onDestroy();
     }
 
     @SuppressLint("SetTextI18n")

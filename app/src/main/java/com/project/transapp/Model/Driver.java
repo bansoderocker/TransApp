@@ -6,6 +6,8 @@ public class Driver {
     private String licenseNumber;
     private String contactNumber;
     private String createdOn;
+    private String createdBy;
+    private String modifiedBy;
 
     public Driver() {
         // Default constructor for Firebase
@@ -42,4 +44,8 @@ public class Driver {
     public String getCreatedOn() {
         return createdOn;
     }
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String value) { createdBy = value; }
+    public String getModifiedBy() { return modifiedBy; }
+    public void setModifiedBy(String value) { modifiedBy = value; }
 }

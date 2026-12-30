@@ -27,19 +27,23 @@ public class ViewBillActivity extends AppCompatActivity {
     private DatabaseReference billsRef;
     private ValueEventListener billsListener;
     private int lookupsPending = 3;
+    private LoadingSkeleton.Controller loadingSkeleton;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_view_bill);
+        SystemBarInsets.apply(this);
+        CompanyManager.getInstance().showCompanyBanner(this);
         RecyclerView list = findViewById(R.id.recyclerViewTrips);
         status = findViewById(R.id.bill_status);
         list.setLayoutManager(new LinearLayoutManager(this));
         adapter = new BillAdapter(); list.setAdapter(adapter);
+        loadingSkeleton = LoadingSkeleton.wrap(list);
         FirebaseDatabase db = FirebaseDatabase.getInstance();
-        loadNames(db.getReference("party"), "partyName", parties);
-        loadNames(db.getReference("proprietor"), "proprietorName", proprietors);
-        loadNames(db.getReference("truck"), "truckNumber", trucks);
-        billsRef = db.getReference("wallet/bills");
+        loadNames(CompanyManager.getInstance().getCompanyReference("party"), "partyName", parties);
+        loadNames(CompanyManager.getInstance().getCompanyReference("proprietor"), "proprietorName", proprietors);
+        loadNames(CompanyManager.getInstance().getCompanyReference("truck"), "truckNumber", trucks);
+        billsRef = CompanyManager.getInstance().getCompanyReference("wallet/bills");
         billsListener = new ValueEventListener() {
             @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
                 bills.clear();
@@ -54,10 +58,31 @@ public class ViewBillActivity extends AppCompatActivity {
                 }
                 adapter.notifyDataSetChanged();
                 status.setText(bills.isEmpty() ? "No bills found." : "");
+                loadingSkeleton.hide();
             }
-            @Override public void onCancelled(@NonNull DatabaseError error) { status.setText("Could not load bills: " + error.getMessage()); }
+            @Override public void onCancelled(@NonNull DatabaseError error) { status.setText("Could not load bills: " + error.getMessage()); loadingSkeleton.hide(); }
         };
         billsRef.addValueEventListener(billsListener);
+
+        com.google.android.material.bottomnavigation.BottomNavigationView bottomNav = findViewById(R.id.bottom_navigation);
+        if (bottomNav != null) {
+            bottomNav.setSelectedItemId(R.id.nav_view_bill);
+            bottomNav.setOnItemSelectedListener(item -> {
+                int itemId = item.getItemId();
+                if (itemId == R.id.nav_transaction) {
+                    startActivity(new android.content.Intent(this, TransactionActivity.class));
+                    finish();
+                    return true;
+                } else if (itemId == R.id.nav_view_bill) {
+                    return true;
+                } else if (itemId == R.id.nav_master) {
+                    startActivity(new android.content.Intent(this, MainActivity.class));
+                    finish();
+                    return true;
+                }
+                return false;
+            });
+        }
     }
 
     private void loadNames(DatabaseReference ref, String preferred, Map<String,String> output) {

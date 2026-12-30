@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" role="img" aria-labelledby="title desc">
+  <title id="title">Tran Android app workflow</title>
+  <desc id="desc">Authentication, company selection, and main app navigation flow for the Tran Android app.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#667085"/></marker>
+    <style>
+      text{font-family:Inter,Segoe UI,Arial,sans-serif;fill:#182230}.title{font-size:31px;font-weight:700}.sub{font-size:15px;fill:#667085}.head{font-size:17px;font-weight:700}.body{font-size:14px}.small{font-size:12px;fill:#475467}.edge{fill:none;stroke:#667085;stroke-width:2;marker-end:url(#arrow)}.box{stroke-width:1.5}.auth{fill:#eef4ff;stroke:#84adff}.company{fill:#ecfdf3;stroke:#75e0a7}.core{fill:#f4f3ff;stroke:#bdb4fe}.module{fill:#fff;stroke:#d0d5dd}.warn{fill:#fff8e6;stroke:#f5c451}.pill{fill:#f9fafb;stroke:#d0d5dd}
+    </style>
+  </defs>
+  <rect width="1600" height="1120" fill="#f8fafc"/>
+  <text x="52" y="58" class="title">Tran Android app · workflow</text>
+  <text x="52" y="84" class="sub">Startup → sign-in and company context → dashboard modules</text>
+
+  <!-- authentication -->
+  <rect x="55" y="130" width="210" height="72" rx="16" class="box auth"/><text x="160" y="161" text-anchor="middle" class="head">Launch app</text><text x="160" y="183" text-anchor="middle" class="small">MainActivity entry</text>
+  <rect x="355" y="130" width="220" height="72" rx="16" class="box auth"/><text x="465" y="160" text-anchor="middle" class="head">Session + company check</text><text x="465" y="183" text-anchor="middle" class="small">Firebase user and active company</text>
+  <path d="M265 166H355" class="edge"/>
+  <polygon points="680,112 755,166 680,220 605,166" fill="#fff" stroke="#98a2b3" stroke-width="1.5"/><text x="680" y="161" text-anchor="middle" class="body">Signed in</text><text x="680" y="180" text-anchor="middle" class="body">and company set?</text>
+  <path d="M575 166H605" class="edge"/>
+  <rect x="830" y="130" width="210" height="72" rx="16" class="box auth"/><text x="935" y="160" text-anchor="middle" class="head">LoginActivity</text><text x="935" y="183" text-anchor="middle" class="small">Email/password · reset password</text>
+  <path d="M755 166H830" class="edge"/><text x="786" y="154" class="small">No</text>
+  <rect x="1130" y="130" width="220" height="72" rx="16" class="box warn"/><text x="1240" y="160" text-anchor="middle" class="head">Check account status</text><text x="1240" y="183" text-anchor="middle" class="small">Deleted or verification error → sign out</text>
+  <path d="M1040 166H1130" class="edge"/><text x="1072" y="154" class="small">Sign-in</text>
+  <path d="M1240 202V260H465V202" class="edge"/><text x="835" y="253" class="small">Active account → load user companies</text>
+
+  <!-- company choice -->
+  <rect x="55" y="300" width="250" height="102" rx="16" class="box company"/><text x="180" y="331" text-anchor="middle" class="head">No companies</text><text x="180" y="355" text-anchor="middle" class="body">CompanySelectionActivity</text><text x="180" y="379" text-anchor="middle" class="small">Register company · request access</text>
+  <rect x="390" y="300" width="250" height="102" rx="16" class="box company"/><text x="515" y="331" text-anchor="middle" class="head">One company</text><text x="515" y="355" text-anchor="middle" class="body">Set it as active</text><text x="515" y="379" text-anchor="middle" class="small">Open dashboard</text>
+  <rect x="725" y="300" width="280" height="102" rx="16" class="box company"/><text x="865" y="331" text-anchor="middle" class="head">Multiple companies</text><text x="865" y="355" text-anchor="middle" class="body">Use saved active company if valid</text><text x="865" y="379" text-anchor="middle" class="small">Otherwise choose in CompanySelectionActivity</text>
+  <rect x="1080" y="300" width="250" height="102" rx="16" class="box company"/><text x="1205" y="331" text-anchor="middle" class="head">Register company</text><text x="1205" y="355" text-anchor="middle" class="body">Create account if needed</text><text x="1205" y="379" text-anchor="middle" class="small">Save profile + owner membership</text>
+  <path d="M465 202V262H180V300" class="edge"/><text x="226" y="255" class="small">0</text>
+  <path d="M465 262H515V300" class="edge"/><text x="483" y="255" class="small">1</text>
+  <path d="M465 262H865V300" class="edge"/><text x="668" y="255" class="small">2+</text>
+  <path d="M305 351H1080" class="edge"/><text x="660" y="342" class="small">Add / register</text>
+  <path d="M180 402V442H515V402" class="edge"/><text x="310" y="435" class="small">Select a company</text>
+  <path d="M865 402V442H515V402" class="edge"/><text x="664" y="435" class="small">Select / resume</text>
+  <path d="M1205 402V462H515V402" class="edge"/><text x="852" y="455" class="small">Success: set active company → dashboard</text>
+
+  <!-- dashboard -->
+  <rect x="390" y="490" width="250" height="76" rx="16" class="box core"/><text x="515" y="521" text-anchor="middle" class="head">MainActivity</text><text x="515" y="545" text-anchor="middle" class="small">Requires signed-in user + active company</text>
+  <path d="M515 442V490" class="edge"/>
+  <rect x="150" y="625" width="260" height="82" rx="16" class="box core"/><text x="280" y="657" text-anchor="middle" class="head">Transactions tab</text><text x="280" y="681" text-anchor="middle" class="small">TransactionFragment</text>
+  <rect x="450" y="625" width="260" height="82" rx="16" class="box core"/><text x="580" y="657" text-anchor="middle" class="head">View Bills tab</text><text x="580" y="681" text-anchor="middle" class="small">ViewBillFragment</text>
+  <rect x="750" y="625" width="260" height="82" rx="16" class="box core"/><text x="880" y="657" text-anchor="middle" class="head">Master tab</text><text x="880" y="681" text-anchor="middle" class="small">MasterFragment</text>
+  <path d="M515 566V594H280V625" class="edge"/><path d="M515 594H580V625" class="edge"/><path d="M515 594H880V625" class="edge"/>
+  <rect x="1060" y="625" width="260" height="82" rx="16" class="box core"/><text x="1190" y="657" text-anchor="middle" class="head">Company profile</text><text x="1190" y="681" text-anchor="middle" class="small">Edit/delete owner-only · sign out</text>
+  <path d="M640 528H1190V625" class="edge"/><text x="918" y="520" class="small">Profile icon</text>
+
+  <!-- module destinations -->
+  <rect x="55" y="790" width="1465" height="245" rx="20" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="82" y="827" class="head">Master module destinations</text>
+  <text x="82" y="852" class="small">Cards open these screens; shared company data is scoped to the active company.</text>
+  <rect x="85" y="880" width="300" height="55" rx="12" class="box module"/><text x="235" y="913" text-anchor="middle" class="body">Party · Proprietor · Driver</text>
+  <rect x="415" y="880" width="300" height="55" rx="12" class="box module"/><text x="565" y="913" text-anchor="middle" class="body">Truck · Expense · Location</text>
+  <rect x="745" y="880" width="300" height="55" rx="12" class="box module"/><text x="895" y="913" text-anchor="middle" class="body">Bank transactions · View bill</text>
+  <rect x="1075" y="880" width="410" height="55" rx="12" class="box module"/><text x="1280" y="913" text-anchor="middle" class="body">Members · SMS logs · App logs · Guide</text>
+  <path d="M880 707V760H235V880" class="edge"/><path d="M880 760H565V880" class="edge"/><path d="M880 760H895V880" class="edge"/><path d="M880 760H1280V880" class="edge"/>
+  <text x="82" y="980" class="small">Company selection also supports: browse directory → request access → wait for owner approval; pending requests can be cancelled.</text>
+  <text x="82" y="1007" class="small">Owner tools include company requests and member management. Sign out clears the active company and returns to LoginActivity.</text>
+  <text x="52" y="1080" class="small">Mapped from Android source: LoginActivity, CompanyManager, CompanySelectionActivity, RegisterCompanyActivity, MainActivity, MasterFragment, CompanyProfileFragment.</text>
+</svg>

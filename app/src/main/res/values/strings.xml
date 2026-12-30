@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">TransApp</string>
+    <string name="app_name">vTrans</string>
     <string name="navigation_drawer_open">Open navigation drawer</string>
     <string name="navigation_drawer_close">Close navigation drawer</string>
     <string name="login">Login</string>
@@ -11,4 +11,7 @@
     <string name="error_sign_in">Unable to sign in. Please try again.</string>
     <string name="password_reset_sent">Password reset email sent.</string>
     <string name="error_password_reset">Unable to send password reset email. Please try again.</string>
+    <string name="register_company">Register Company</string>
+    <string name="register_new_company">Register New Company</string>
+    <string name="registering">Registering company...</string>
 </resources>

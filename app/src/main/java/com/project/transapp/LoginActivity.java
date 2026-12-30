@@ -13,6 +13,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.database.FirebaseDatabase;
 
 public class LoginActivity extends AppCompatActivity {
 
@@ -28,12 +30,9 @@ public class LoginActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         mAuth = FirebaseAuth.getInstance();
-        if (mAuth.getCurrentUser() != null) {
-            openDashboard();
-            return;
-        }
 
         setContentView(R.layout.activity_login);
+        SystemBarInsets.apply(this);
         txtEmail = findViewById(R.id.txtEmail);
         txtPass = findViewById(R.id.txtPass);
         btnLogin = findViewById(R.id.btn_login);
@@ -51,6 +50,18 @@ public class LoginActivity extends AppCompatActivity {
 
         btnLogin.setOnClickListener(v -> signIn());
         forgetpass.setOnClickListener(v -> sendPasswordReset());
+
+        TextView tvRegisterCompany = findViewById(R.id.tv_register_company);
+        if (tvRegisterCompany != null) {
+            tvRegisterCompany.setOnClickListener(v -> {
+                startActivity(new Intent(this, RegisterCompanyActivity.class));
+            });
+        }
+
+        FirebaseUser currentUser = mAuth.getCurrentUser();
+        if (currentUser != null) {
+            checkAccountStatus(currentUser);
+        }
     }
 
     private void signIn() {
@@ -75,7 +86,8 @@ public class LoginActivity extends AppCompatActivity {
                     btnLogin.setEnabled(true);
                     btnLogin.setText(R.string.login);
                     if (task.isSuccessful()) {
-                        openDashboard();
+                        FirebaseUser user = mAuth.getCurrentUser();
+                        if (user != null) checkAccountStatus(user);
                     } else {
                         Exception exception = task.getException();
                         String message = exception != null
@@ -105,9 +117,81 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void openDashboard() {
-        Intent intent = new Intent(this, MainActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(intent);
-        finish();
+        CompanyManager.getInstance().init(this);
+        CompanyManager.getInstance().fetchUserCompanies(this, new CompanyManager.CompanyFetchCallback() {
+            @Override
+            public void onResult(java.util.List<com.project.transapp.Model.Company> companies) {
+                if (companies.isEmpty()) {
+                    Intent intent = new Intent(LoginActivity.this, CompanySelectionActivity.class);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                    finish();
+                } else if (companies.size() == 1) {
+                    com.project.transapp.Model.Company single = companies.get(0);
+                    CompanyManager.getInstance().setActiveCompany(
+                            LoginActivity.this,
+                            single.getCompanyId(),
+                            single.getCompanyName(),
+                            single.getUserRole(),
+                            single.getOwnerName()
+                    );
+                    Intent intent = new Intent(LoginActivity.this, MainActivity.class);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                    finish();
+                } else {
+                    String activeId = CompanyManager.getInstance().getActiveCompanyId();
+                    boolean validActive = false;
+                    for (com.project.transapp.Model.Company c : companies) {
+                        if (c.getCompanyId().equals(activeId)) {
+                            validActive = true;
+                            CompanyManager.getInstance().setActiveCompany(
+                                    LoginActivity.this,
+                                    c.getCompanyId(),
+                                    c.getCompanyName(),
+                                    c.getUserRole(),
+                                    c.getOwnerName()
+                            );
+                            break;
+                        }
+                    }
+
+                    Intent intent = new Intent(LoginActivity.this, validActive ? MainActivity.class : CompanySelectionActivity.class);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                    finish();
+                }
+            }
+
+            @Override
+            public void onError(String error) {
+                Intent intent = new Intent(LoginActivity.this, CompanySelectionActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+                finish();
+            }
+        });
+    }
+
+    private void checkAccountStatus(FirebaseUser user) {
+        btnLogin.setEnabled(false);
+        FirebaseDatabase.getInstance().getReference("accountStatus").child(user.getUid()).get()
+                .addOnCompleteListener(task -> {
+                    btnLogin.setEnabled(true);
+                    if (!task.isSuccessful()) {
+                        mAuth.signOut();
+                        CompanyManager.getInstance().clearActiveCompany(this);
+                        Toast.makeText(this, "Could not verify account status. Please try again.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    String status = task.getResult() == null ? null : task.getResult().child("status").getValue(String.class);
+                    if ("deleted".equalsIgnoreCase(status)) {
+                        mAuth.signOut();
+                        CompanyManager.getInstance().clearActiveCompany(this);
+                        Toast.makeText(this, "This account has been deleted.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    openDashboard();
+                });
     }
 }

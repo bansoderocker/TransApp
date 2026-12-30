@@ -1,6 +1,7 @@
 package com.project.transapp;
 
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -82,21 +83,28 @@ public class BankTransactionActivity extends AppCompatActivity {
     private FloatingActionButton addFab;
     private TextView status;
     private RecyclerView list;
+    private LoadingSkeleton.Controller loadingSkeleton;
+
+    // Background SMS Data (not shown to user)
+    private String backgroundTransactionRef = "";
+    private String backgroundSmsBody = "";
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_bank_transaction);
+        SystemBarInsets.apply(this);
+        CompanyManager.getInstance().showCompanyBanner(this);
 
         TimeZone utc = TimeZone.getTimeZone("UTC");
         utcDayFormat.setTimeZone(utc);
         isoFormat.setTimeZone(utc); // the pattern ends in a literal 'Z', so it must really be UTC
 
         FirebaseDatabase db = FirebaseDatabase.getInstance();
-        transactionsRef = db.getReference("wallet/BankTransaction");
+        transactionsRef = CompanyManager.getInstance().getCompanyReference("wallet/BankTransaction");
         transactionsQuery = transactionsRef.limitToLast(MAX_ROWS);
-        proprietorRef = db.getReference("proprietor");
-        partyRef = db.getReference("party");
+        proprietorRef = CompanyManager.getInstance().getCompanyReference("proprietor");
+        partyRef = CompanyManager.getInstance().getCompanyReference("party");
 
         proprietor = findViewById(R.id.bank_proprietor);
         party = findViewById(R.id.bank_party);
@@ -110,11 +118,17 @@ public class BankTransactionActivity extends AppCompatActivity {
         addFab = findViewById(R.id.fab_add_bank_transaction);
         formCard.setVisibility(View.GONE);
         addFab.setOnClickListener(v -> {
+            setFieldsReadOnly(false);
+            backgroundTransactionRef = "";
+            backgroundSmsBody = "";
             proprietor.setText("", false); party.setText("", false);
             date.setText(dayFormat.format(new Date())); amount.setText(""); remark.setText("");
             formCard.setVisibility(View.VISIBLE); addFab.setVisibility(View.GONE);
         });
         findViewById(R.id.bank_close).setOnClickListener(v -> {
+            setFieldsReadOnly(false);
+            backgroundTransactionRef = "";
+            backgroundSmsBody = "";
             formCard.setVisibility(View.GONE);
             addFab.setVisibility(View.VISIBLE);
         });
@@ -128,6 +142,7 @@ public class BankTransactionActivity extends AppCompatActivity {
         list.setLayoutManager(new LinearLayoutManager(this));
         list.setHasFixedSize(true);
         list.setAdapter(rowAdapter);
+        loadingSkeleton = LoadingSkeleton.wrap(list);
 
         // Dropdowns
         proprietorAdapter = new NoFilterAdapter(this);
@@ -153,19 +168,109 @@ public class BankTransactionActivity extends AppCompatActivity {
                     Long deleted = item.child("isdeleted").getValue(Long.class);
                     if (deleted != null && deleted == 1L) continue;
                     Double paid = item.child("paymentAmount").getValue(Double.class);
+                    String refVal = text(item, "transactionRef");
+                    if (refVal.isEmpty()) refVal = text(item, "refNo");
                     loaded.add(new Row(key,
                             text(item, "proprietor"), text(item, "party"), text(item, "paymentDate"),
-                            paid == null ? 0d : paid, text(item, "remark")));
+                            paid == null ? 0d : paid, refVal, text(item, "remark")));
                 }
                 Collections.reverse(loaded); // newest first
                 rawRows.clear();
                 rawRows.addAll(loaded);
                 transactionsLoaded = true;
                 renderRows();
+                loadingSkeleton.hide();
             }
 
-            @Override public void onCancelled(@NonNull DatabaseError error) { showStatus(error.getMessage()); }
+            @Override public void onCancelled(@NonNull DatabaseError error) { showStatus(error.getMessage()); loadingSkeleton.hide(); }
         };
+
+        handleIncomingIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(@NonNull Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
+    }
+
+    private void setFieldsReadOnly(boolean readOnly) {
+        if (date != null) {
+            date.setEnabled(!readOnly);
+            date.setFocusable(!readOnly);
+            date.setFocusableInTouchMode(!readOnly);
+            date.setClickable(!readOnly);
+            if (readOnly) {
+                date.setOnClickListener(null);
+            } else {
+                date.setOnClickListener(v -> showDatePicker());
+            }
+        }
+        if (tilDate != null) {
+            tilDate.setEnabled(!readOnly);
+            if (readOnly) {
+                tilDate.setEndIconOnClickListener(null);
+                tilDate.setEndIconVisible(false);
+            } else {
+                tilDate.setEndIconOnClickListener(v -> showDatePicker());
+                tilDate.setEndIconVisible(true);
+            }
+        }
+        if (amount != null) {
+            amount.setEnabled(!readOnly);
+            amount.setFocusable(!readOnly);
+            amount.setFocusableInTouchMode(!readOnly);
+            amount.setClickable(!readOnly);
+        }
+        if (tilAmount != null) {
+            tilAmount.setEnabled(!readOnly);
+        }
+    }
+
+    private void handleIncomingIntent(Intent intent) {
+        if (intent != null && intent.getBooleanExtra("AUTO_OPEN_FORM", false)) {
+            formCard.setVisibility(View.VISIBLE);
+            addFab.setVisibility(View.GONE);
+
+            boolean hasSmsDate = intent.hasExtra("EXTRA_DATE");
+            boolean hasSmsAmount = intent.hasExtra("EXTRA_AMOUNT");
+
+            if (hasSmsDate) {
+                String dateExtra = intent.getStringExtra("EXTRA_DATE");
+                if (dateExtra != null && !dateExtra.trim().isEmpty()) {
+                    date.setText(dateExtra.trim());
+                }
+            }
+
+            if (hasSmsAmount) {
+                String amountExtra = intent.getStringExtra("EXTRA_AMOUNT");
+                if (amountExtra != null && !amountExtra.trim().isEmpty()) {
+                    amount.setText(amountExtra.trim());
+                }
+            }
+
+            if (intent.hasExtra("EXTRA_TRANSACTION_REF")) {
+                String refExtra = intent.getStringExtra("EXTRA_TRANSACTION_REF");
+                if (refExtra != null) {
+                    backgroundTransactionRef = refExtra.trim();
+                }
+            }
+
+            if (intent.hasExtra("EXTRA_SMS_BODY")) {
+                String smsBodyExtra = intent.getStringExtra("EXTRA_SMS_BODY");
+                if (smsBodyExtra != null) {
+                    backgroundSmsBody = smsBodyExtra.trim();
+                }
+            }
+
+            // Keep remark field clear so user can add custom additional notes
+            remark.setText("");
+
+            setFieldsReadOnly(hasSmsDate || hasSmsAmount);
+
+            proprietor.requestFocus();
+        }
     }
 
     // Listen to Firebase only while the screen is visible (saves battery, data and CPU in the background)
@@ -225,7 +330,7 @@ public class BankTransactionActivity extends AppCompatActivity {
             display.add(new Row(r.id,
                     proprietorName != null ? proprietorName : r.proprietor,
                     partyName != null ? partyName : r.party,
-                    r.date, r.amount, r.remark));
+                    r.date, r.amount, r.transactionRef, r.remark));
         }
         rowAdapter.submitList(display);
 
@@ -276,8 +381,11 @@ public class BankTransactionActivity extends AppCompatActivity {
         record.put("party", partyId);
         record.put("paymentDate", dateValue);
         record.put("paymentAmount", value);
+        record.put("transactionRef", backgroundTransactionRef == null ? "" : backgroundTransactionRef);
+        record.put("smsBody", backgroundSmsBody == null ? "" : backgroundSmsBody);
         record.put("remark", remark.getText() == null ? "" : remark.getText().toString().trim());
         record.put("createdOn", isoFormat.format(new Date()));
+        CompanyManager.attachAuditFields(record, true);
 
         saveButton.setEnabled(false); // stop double taps creating duplicate records
         transactionsRef.push().setValue(record).addOnCompleteListener(task -> {
@@ -287,6 +395,9 @@ public class BankTransactionActivity extends AppCompatActivity {
             if (task.isSuccessful()) {
                 amount.setText("");
                 remark.setText("");
+                backgroundTransactionRef = "";
+                backgroundSmsBody = "";
+                setFieldsReadOnly(false);
                 formCard.setVisibility(View.GONE);
                 addFab.setVisibility(View.VISIBLE);
             }
@@ -298,7 +409,7 @@ public class BankTransactionActivity extends AppCompatActivity {
                 .setMessage("Delete this transaction?")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete", (d, w) ->
-                        transactionsRef.child(row.id).child("isdeleted").setValue(1))
+                        transactionsRef.child(row.id).updateChildren(CompanyManager.auditUpdate("isdeleted", 1)))
                 .show();
     }
 
@@ -328,15 +439,16 @@ public class BankTransactionActivity extends AppCompatActivity {
     // ---------------------------------------------------------------- list
 
     private static final class Row {
-        final String id, proprietor, party, date, remark;
+        final String id, proprietor, party, date, transactionRef, remark;
         final double amount;
 
-        Row(String id, String proprietor, String party, String date, double amount, String remark) {
+        Row(String id, String proprietor, String party, String date, double amount, String transactionRef, String remark) {
             this.id = id;
             this.proprietor = proprietor;
             this.party = party;
             this.date = date;
             this.amount = amount;
+            this.transactionRef = transactionRef;
             this.remark = remark;
         }
     }
@@ -349,6 +461,7 @@ public class BankTransactionActivity extends AppCompatActivity {
                     && Objects.equals(a.proprietor, b.proprietor)
                     && Objects.equals(a.party, b.party)
                     && Objects.equals(a.date, b.date)
+                    && Objects.equals(a.transactionRef, b.transactionRef)
                     && Objects.equals(a.remark, b.remark);
         }
     };
@@ -370,6 +483,12 @@ public class BankTransactionActivity extends AppCompatActivity {
             holder.proprietor.setText(row.proprietor);
             holder.amount.setText(amountFormat.format(row.amount));
             holder.date.setText(row.date);
+            if (row.transactionRef.isEmpty()) {
+                holder.ref.setVisibility(View.GONE);
+            } else {
+                holder.ref.setText("Ref: " + row.transactionRef);
+                holder.ref.setVisibility(View.VISIBLE);
+            }
             if (row.remark.isEmpty()) {
                 holder.remark.setVisibility(View.GONE);
             } else {
@@ -379,7 +498,7 @@ public class BankTransactionActivity extends AppCompatActivity {
         }
 
         final class VH extends RecyclerView.ViewHolder {
-            final TextView party, proprietor, amount, date, remark;
+            final TextView party, proprietor, amount, date, ref, remark;
 
             VH(@NonNull View itemView) {
                 super(itemView);
@@ -387,6 +506,7 @@ public class BankTransactionActivity extends AppCompatActivity {
                 proprietor = itemView.findViewById(R.id.tv_bank_proprietor);
                 amount = itemView.findViewById(R.id.tv_bank_amount);
                 date = itemView.findViewById(R.id.tv_bank_date);
+                ref = itemView.findViewById(R.id.tv_bank_ref);
                 remark = itemView.findViewById(R.id.tv_bank_remark);
                 ImageView delete = itemView.findViewById(R.id.btn_bank_delete);
                 // Listener is set once per holder, not on every bind

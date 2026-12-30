@@ -1,0 +1,61 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "accountStatus": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.child('status').val() === 'deleted'"
+      }
+    },
+    "companyStatus": {
+      "$cid": {
+        ".read": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && (root.child('owners/' + $cid).val() === auth.uid || root.child('members/' + $cid + '/' + auth.uid).exists())",
+        ".write": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && root.child('owners/' + $cid).val() === auth.uid"
+      }
+    },
+    "userCompanies": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted'",
+        "$cid": {
+          ".write": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && root.child('owners/' + $cid).val() === auth.uid"
+        }
+      }
+    },
+    "owners": {
+      "$cid": {
+        ".read": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && data.val() === auth.uid",
+        ".write": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && !data.exists() && newData.val() === auth.uid && !root.child('companies/' + $cid).exists()"
+      }
+    },
+    "members": {
+      "$cid": {
+        ".read": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && root.child('companyStatus/' + $cid + '/status').val() !== 'deleted' && root.child('members/' + $cid + '/' + auth.uid).exists()",
+        "$uid": {
+          ".write": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && root.child('companyStatus/' + $cid + '/status').val() !== 'deleted' && root.child('owners/' + $cid).val() === auth.uid"
+        }
+      }
+    },
+    "companyRequests": {
+      "$cid": {
+        ".read": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && root.child('companyStatus/' + $cid + '/status').val() !== 'deleted' && root.child('owners/' + $cid).val() === auth.uid",
+        "$uid": {
+          ".read": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && root.child('companyStatus/' + $cid + '/status').val() !== 'deleted' && (auth.uid === $uid || root.child('owners/' + $cid).val() === auth.uid)",
+          ".write": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && root.child('companyStatus/' + $cid + '/status').val() !== 'deleted' && (auth.uid === $uid || root.child('owners/' + $cid).val() === auth.uid)"
+        }
+      }
+    },
+    "companyDirectory": {
+      ".read": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted'",
+      "$cid": {
+        ".write": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && root.child('owners/' + $cid).val() === auth.uid"
+      }
+    },
+    "companies": {
+      "$cid": {
+        ".read": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && root.child('companyStatus/' + $cid + '/status').val() !== 'deleted' && root.child('members/' + $cid + '/' + auth.uid).exists()",
+        ".write": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && root.child('companyStatus/' + $cid + '/status').val() !== 'deleted' && root.child('members/' + $cid + '/' + auth.uid).exists()"
+      }
+    }
+  }
+}

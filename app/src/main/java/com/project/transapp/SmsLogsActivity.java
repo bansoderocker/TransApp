@@ -3,6 +3,7 @@ package com.project.transapp;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.ContentResolver;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
@@ -27,6 +28,12 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import android.os.Handler;
+import android.os.Looper;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class SmsLogsActivity extends AppCompatActivity {
     private static final int PERMISSION_REQUEST_READ_SMS = 100;
@@ -37,10 +44,15 @@ public class SmsLogsActivity extends AppCompatActivity {
     private int currentPage = 1;
     private boolean isLoading = false;
 
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_sms_logs);
+        SystemBarInsets.apply(this);
+        CompanyManager.getInstance().showCompanyBanner(this);
 
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
@@ -55,7 +67,7 @@ public class SmsLogsActivity extends AppCompatActivity {
 
         smsList = new ArrayList<>();
         allSmsMessages = new ArrayList<>();
-        adapter = new SmsAdapter(this, smsList);
+        adapter = new SmsAdapter(this, smsList, this::onSmsClicked);
         recyclerView.setAdapter(adapter);
 
         // Check permission and load SMS
@@ -86,38 +98,110 @@ public class SmsLogsActivity extends AppCompatActivity {
         });
     }
 
-    private void loadSmsMessages() {
-        allSmsMessages.clear();
-        ContentResolver contentResolver = getContentResolver();
-        Uri uri = Uri.parse("content://sms");
-        Cursor cursor = contentResolver.query(uri, null, null, null, "date DESC");
-
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                @SuppressLint("Range") String id = cursor.getString(cursor.getColumnIndex(Telephony.Sms._ID));
-                @SuppressLint("Range") String address = cursor.getString(cursor.getColumnIndex(Telephony.Sms.ADDRESS));
-                @SuppressLint("Range") String body = cursor.getString(cursor.getColumnIndex(Telephony.Sms.BODY));
-                @SuppressLint("Range") long dateLong = cursor.getLong(cursor.getColumnIndex(Telephony.Sms.DATE));
-
-                if (isCreditOrDebitSms(body)) {
-                    String formattedDate;
-                    try {
-                        formattedDate = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(new Date(dateLong));
-                    } catch (Exception e) {
-                        AppLogger.logError("SmsLogsActivity.loadSmsMessages", e);
-                        formattedDate = String.valueOf(dateLong);
-                    }
-
-                    String type = determineSmsType(body);
-                    allSmsMessages.add(new SmsMessage(id, address != null ? address : "Unknown", body, formattedDate, type));
-                }
-            }
-            cursor.close();
+    private void onSmsClicked(SmsMessage sms) {
+        if (!"Credit".equalsIgnoreCase(sms.getType())) {
+            Toast.makeText(this, "Please select a Credit SMS to add bank transaction", Toast.LENGTH_SHORT).show();
+            return;
         }
 
-        // Load first batch
-        currentPage = 1;
-        loadMoreSms();
+        String formattedDate = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(sms.getTimestamp() > 0 ? sms.getTimestamp() : System.currentTimeMillis()));
+        String amountStr = extractAmount(sms.getBody());
+        String refStr = extractTransactionRef(sms.getBody());
+
+        Intent intent = new Intent(this, BankTransactionActivity.class);
+        intent.putExtra("EXTRA_DATE", formattedDate);
+        intent.putExtra("EXTRA_AMOUNT", amountStr);
+        intent.putExtra("EXTRA_TRANSACTION_REF", refStr);
+        intent.putExtra("EXTRA_SMS_BODY", sms.getBody());
+        intent.putExtra("AUTO_OPEN_FORM", true);
+        startActivity(intent);
+    }
+
+    private String extractAmount(String body) {
+        if (body == null || body.isEmpty()) return "";
+
+        Pattern pattern = Pattern.compile("(?i)(?:rs\\.?|inr\\.?|amt\\.?|credited\\s+by|credited\\s+with|amount)\\s*:?\\s*([0-9,]+(?:\\.[0-9]{1,2})?)");
+        Matcher matcher = pattern.matcher(body);
+        if (matcher.find()) {
+            String match = matcher.group(1);
+            if (match != null) {
+                return match.replace(",", "").trim();
+            }
+        }
+
+        Pattern fallbackPattern = Pattern.compile("([0-9,]+\\.[0-9]{2})");
+        Matcher fallbackMatcher = fallbackPattern.matcher(body);
+        if (fallbackMatcher.find()) {
+            String match = fallbackMatcher.group(1);
+            if (match != null) {
+                return match.replace(",", "").trim();
+            }
+        }
+
+        return "";
+    }
+
+    private String extractTransactionRef(String body) {
+        if (body == null || body.isEmpty()) return "";
+
+        Pattern pattern = Pattern.compile("(?i)(?:ref(?:erence)?(?:\\s*no|\\s*num|\\s*id)?|utr|txn(?:\\s*id)?|upi\\s*ref(?:\\s*no)?)\\s*[:#.\\-]?\\s*([a-zA-Z0-9]{4,})");
+        Matcher matcher = pattern.matcher(body);
+        if (matcher.find()) {
+            String match = matcher.group(1);
+            if (match != null) {
+                return match.trim();
+            }
+        }
+
+        return "";
+    }
+
+    private void loadSmsMessages() {
+        executor.execute(() -> {
+            List<SmsMessage> tempMessages = new ArrayList<>();
+            ContentResolver contentResolver = getContentResolver();
+            Uri uri = Uri.parse("content://sms");
+            String[] projection = new String[]{
+                    Telephony.Sms._ID,
+                    Telephony.Sms.ADDRESS,
+                    Telephony.Sms.BODY,
+                    Telephony.Sms.DATE
+            };
+
+            Cursor cursor = contentResolver.query(uri, projection, null, null, "date DESC");
+
+            if (cursor != null) {
+                SimpleDateFormat dateFormat = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault());
+                while (cursor.moveToNext()) {
+                    String id = cursor.getString(0);
+                    String address = cursor.getString(1);
+                    String body = cursor.getString(2);
+                    long dateLong = cursor.getLong(3);
+
+                    if (isCreditOrDebitSms(body)) {
+                        String formattedDate;
+                        try {
+                            formattedDate = dateFormat.format(new Date(dateLong));
+                        } catch (Exception e) {
+                            AppLogger.logError("SmsLogsActivity.loadSmsMessages", e);
+                            formattedDate = String.valueOf(dateLong);
+                        }
+
+                        String type = determineSmsType(body);
+                        tempMessages.add(new SmsMessage(id, address != null ? address : "Unknown", body, formattedDate, type, dateLong));
+                    }
+                }
+                cursor.close();
+            }
+
+            mainHandler.post(() -> {
+                allSmsMessages.clear();
+                allSmsMessages.addAll(tempMessages);
+                smsList.clear();
+                currentPage = 1;
+                loadMoreSms();
+            });
+        });
     }
 
     private boolean isCreditOrDebitSms(String body) {

@@ -13,3 +13,5 @@
 .externalNativeBuild
 .cxx
 local.properties
+/app/upload-key.p12
+/app/release-signing.pass
