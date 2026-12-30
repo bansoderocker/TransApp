@@ -17,55 +17,67 @@
         android:paddingEnd="20dp">
 
         <!-- ===== Header ===== -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+<!--        <LinearLayout-->
+<!--            android:layout_width="match_parent"-->
+<!--            android:layout_height="wrap_content"-->
+<!--            android:gravity="center_vertical"            -->
+<!--            visible="gone"-->
+<!--            android:orientation="horizontal">-->
 
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
+<!--            <LinearLayout-->
+<!--                android:layout_width="0dp"-->
+<!--                android:layout_height="wrap_content"-->
+<!--                android:layout_weight="1"-->
+<!--                android:orientation="vertical">-->
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:accessibilityHeading="true"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="Bank Transactions"
-                    android:textColor="@color/text_primary"
-                    android:textSize="28sp"
-                    android:textStyle="bold"
-                    tools:targetApi="p" />
+<!--                <TextView-->
+<!--                    android:layout_width="match_parent"-->
+<!--                    android:layout_height="wrap_content"-->
+<!--                    android:accessibilityHeading="true"-->
+<!--                    android:ellipsize="end"-->
+<!--                    android:maxLines="1"-->
+<!--                    android:text="Bank Transactions"-->
+<!--                    android:textColor="@color/text_primary"-->
+<!--                    android:textSize="28sp"-->
+<!--                    android:textStyle="bold"-->
+<!--                    tools:targetApi="p" />-->
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:lineSpacingMultiplier="1.1"
-                    android:text="Record a payment and review recent ones"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="14sp" />
-            </LinearLayout>
+<!--                <TextView-->
+<!--                    android:layout_width="match_parent"-->
+<!--                    android:layout_height="wrap_content"-->
+<!--                    android:layout_marginTop="4dp"-->
+<!--                    android:lineSpacingMultiplier="1.1"-->
+<!--                    android:text="Record a payment and review recent ones"-->
+<!--                    android:textColor="@color/text_secondary"-->
+<!--                    android:textSize="14sp" />-->
+<!--            </LinearLayout>-->
 
-        </LinearLayout>
+<!--        </LinearLayout>-->
 
         <!-- ===== Section title ===== -->
-        <TextView
-            android:layout_width="match_parent"
+<!--        <TextView-->
+<!--            android:layout_width="match_parent"-->
+<!--            android:layout_height="wrap_content"-->
+<!--            android:layout_marginTop="16dp"-->
+<!--            android:layout_marginBottom="12dp"-->
+<!--            android:accessibilityHeading="true"-->
+<!--            android:letterSpacing="0.12"-->
+<!--            android:text="RECENT TRANSACTIONS"-->
+<!--            android:textColor="@color/text_secondary"-->
+<!--            android:textSize="12sp"-->
+<!--            android:textStyle="bold"-->
+<!--            visible="gone"-->
+<!--            tools:targetApi="p" />-->
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/bank_party_filter"
+            style="@style/Widget.MaterialComponents.Chip.Action"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="12dp"
-            android:accessibilityHeading="true"
-            android:letterSpacing="0.12"
-            android:text="RECENT TRANSACTIONS"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            tools:targetApi="p" />
+            android:layout_marginBottom="8dp"
+            android:visibility="gone"
+            app:closeIconVisible="true"
+            tools:text="Party: Sample Party" />
 
         <!-- List fills the remaining space; status text (empty / error) is centred over it -->
         <FrameLayout
@@ -191,7 +203,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:imeOptions="actionNext"
-                        android:inputType="none"
+                        android:inputType="textCapWords"
                         android:maxLines="1" />
                 </com.google.android.material.textfield.TextInputLayout>
 

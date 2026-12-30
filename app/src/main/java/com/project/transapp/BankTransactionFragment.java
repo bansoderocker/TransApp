@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.chip.Chip;
 import com.google.android.material.datepicker.MaterialDatePicker;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.textfield.TextInputEditText;
@@ -51,8 +52,6 @@ import java.util.TimeZone;
 
 public class BankTransactionFragment extends Fragment {
 
-    private static final int MAX_ROWS = 200;
-
     private DatabaseReference transactionsRef, proprietorRef, partyRef;
     private Query transactionsQuery;
     private ValueEventListener transactionsListener, proprietorListener, partyListener;
@@ -79,11 +78,17 @@ public class BankTransactionFragment extends Fragment {
     private FloatingActionButton addFab;
     private TextView status;
     private RecyclerView list;
+    private Chip partyFilterChip;
+    private String selectedPartyFilterId;
+    private String selectedPartyFilterName;
     private LoadingSkeleton.Controller loadingSkeleton;
 
     // Background SMS Data (not shown to user)
     private String backgroundTransactionRef = "";
     private String backgroundSmsBody = "";
+    private String backgroundSmsId = "";
+    private String pendingProprietorId = null;
+    private String pendingPartyId = null;
 
     @Nullable
     @Override
@@ -101,7 +106,7 @@ public class BankTransactionFragment extends Fragment {
 
         FirebaseDatabase db = FirebaseDatabase.getInstance();
         transactionsRef = CompanyManager.getInstance().getCompanyReference("wallet/BankTransaction");
-        transactionsQuery = transactionsRef.limitToLast(MAX_ROWS);
+        transactionsQuery = transactionsRef;
         proprietorRef = CompanyManager.getInstance().getCompanyReference("proprietor");
         partyRef = CompanyManager.getInstance().getCompanyReference("party");
 
@@ -111,6 +116,8 @@ public class BankTransactionFragment extends Fragment {
         amount = view.findViewById(R.id.bank_amount);
         remark = view.findViewById(R.id.bank_remark);
         status = view.findViewById(R.id.bank_status);
+        partyFilterChip = view.findViewById(R.id.bank_party_filter);
+        partyFilterChip.setOnCloseIconClickListener(v -> clearPartyFilter());
         list = view.findViewById(R.id.bank_list);
         saveButton = view.findViewById(R.id.bank_save);
         formCard = view.findViewById(R.id.bank_form_card);
@@ -154,7 +161,7 @@ public class BankTransactionFragment extends Fragment {
         loadingSkeleton = LoadingSkeleton.wrap(list);
 
         proprietorAdapter = new NoFilterAdapter(requireContext());
-        partyAdapter = new NoFilterAdapter(requireContext());
+        partyAdapter = new NoFilterAdapter(requireContext(), true);
         proprietor.setAdapter(proprietorAdapter);
         party.setAdapter(partyAdapter);
 
@@ -177,9 +184,10 @@ public class BankTransactionFragment extends Fragment {
                     Double paid = item.child("paymentAmount").getValue(Double.class);
                     String refVal = text(item, "transactionRef");
                     if (refVal.isEmpty()) refVal = text(item, "refNo");
+                    String mappedSmsId = text(item, "mappedSmsId");
                     loaded.add(new Row(key,
                             text(item, "proprietor"), text(item, "party"), text(item, "paymentDate"),
-                            paid == null ? 0d : paid, refVal, text(item, "remark")));
+                            paid == null ? 0d : paid, refVal, mappedSmsId, text(item, "remark")));
                 }
                 Collections.reverse(loaded);
                 rawRows.clear();
@@ -227,6 +235,18 @@ public class BankTransactionFragment extends Fragment {
     }
 
     public void prefillForm(String dateVal, String amountVal, String transactionRefVal, String smsBodyVal) {
+        prefillForm(dateVal, amountVal, transactionRefVal, smsBodyVal, "", null);
+    }
+
+    public void prefillForm(String dateVal, String amountVal, String transactionRefVal, String smsBodyVal,
+                            String smsIdVal, String transactionKey) {
+        prefillForm(dateVal, amountVal, transactionRefVal, smsBodyVal, smsIdVal, transactionKey,
+                null, null, "");
+    }
+
+    public void prefillForm(String dateVal, String amountVal, String transactionRefVal, String smsBodyVal,
+                            String smsIdVal, String transactionKey, String proprietorId, String partyId,
+                            String remarkVal) {
         if (formCard != null && addFab != null) {
             formCard.setVisibility(View.VISIBLE);
             addFab.setVisibility(View.GONE);
@@ -240,11 +260,19 @@ public class BankTransactionFragment extends Fragment {
 
             backgroundTransactionRef = transactionRefVal != null ? transactionRefVal.trim() : "";
             backgroundSmsBody = smsBodyVal != null ? smsBodyVal.trim() : "";
-
-            // Keep remark field clear for custom user notes
-            if (remark != null) {
-                remark.setText("");
+            backgroundSmsId = smsIdVal != null ? smsIdVal.trim() : "";
+            editingKey = transactionKey != null && !transactionKey.trim().isEmpty()
+                    ? transactionKey.trim() : null;
+            pendingProprietorId = proprietorId;
+            pendingPartyId = partyId;
+            if (saveButton != null) {
+                saveButton.setText(editingKey == null ? "Save transaction" : "Update transaction");
             }
+
+            if (remark != null) {
+                remark.setText(remarkVal != null ? remarkVal : "");
+            }
+            applyPendingPartySelections();
             setFieldsReadOnly(true);
 
             if (proprietor != null) {
@@ -288,11 +316,29 @@ public class BankTransactionFragment extends Fragment {
                 }
                 Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
                 adapter.setItems(names);
+                applyPendingPartySelections();
                 renderRows();
             }
 
             @Override public void onCancelled(@NonNull DatabaseError error) { showStatus(error.getMessage()); }
         };
+    }
+
+    private void applyPendingPartySelections() {
+        if (pendingProprietorId != null) {
+            String name = proprietorNames.get(pendingProprietorId);
+            if (name != null && proprietor != null) {
+                proprietor.setText(name, false);
+                pendingProprietorId = null;
+            }
+        }
+        if (pendingPartyId != null) {
+            String name = partyNames.get(pendingPartyId);
+            if (name != null && party != null) {
+                party.setText(name, false);
+                pendingPartyId = null;
+            }
+        }
     }
 
     private static String text(DataSnapshot item, String field) {
@@ -303,18 +349,41 @@ public class BankTransactionFragment extends Fragment {
     private void renderRows() {
         List<Row> display = new ArrayList<>(rawRows.size());
         for (Row r : rawRows) {
+            if (selectedPartyFilterId != null && !selectedPartyFilterId.equals(r.party)) continue;
             String proprietorName = proprietorNames.get(r.proprietor);
             String partyName = partyNames.get(r.party);
             display.add(new Row(r.id,
-                    proprietorName != null ? proprietorName : r.proprietor,
-                    partyName != null ? partyName : r.party,
-                    r.date, r.amount, r.transactionRef, r.remark));
+                    proprietorName != null ? proprietorName : "Not found",
+                    partyName != null ? partyName : "Not found",
+                    r.date, r.amount, r.transactionRef, r.mappedSmsId, r.remark));
         }
         if (rowAdapter != null) rowAdapter.submitList(display);
 
         if (!transactionsLoaded) return;
-        if (display.isEmpty()) showStatus("No transactions yet");
+        if (display.isEmpty()) showStatus(selectedPartyFilterId == null
+                ? "No transactions yet" : "No transactions for " + selectedPartyFilterName);
         else if (status != null) status.setVisibility(View.GONE);
+    }
+
+    private void filterTransactionsForParty(String transactionKey) {
+        for (Row transaction : rawRows) {
+            if (!transaction.id.equals(transactionKey)) continue;
+            if (transaction.party == null || transaction.party.isEmpty()) return;
+            selectedPartyFilterId = transaction.party;
+            selectedPartyFilterName = partyNames.get(transaction.party);
+            if (selectedPartyFilterName == null) selectedPartyFilterName = "Not found";
+            partyFilterChip.setText("Party: " + selectedPartyFilterName);
+            partyFilterChip.setVisibility(View.VISIBLE);
+            renderRows();
+            return;
+        }
+    }
+
+    private void clearPartyFilter() {
+        selectedPartyFilterId = null;
+        selectedPartyFilterName = null;
+        partyFilterChip.setVisibility(View.GONE);
+        renderRows();
     }
 
     private void showStatus(String message) {
@@ -331,6 +400,7 @@ public class BankTransactionFragment extends Fragment {
         if (date != null) date.setText(row.date);
         if (amount != null) amount.setText(row.amount > 0 ? String.format(Locale.US, "%.2f", row.amount) : "");
         backgroundTransactionRef = row.transactionRef;
+        backgroundSmsId = row.mappedSmsId;
         if (remark != null) remark.setText(row.remark);
         if (saveButton != null) saveButton.setText("Update transaction");
         setFieldsReadOnly(false);
@@ -338,8 +408,9 @@ public class BankTransactionFragment extends Fragment {
         if (addFab != null) addFab.setVisibility(View.GONE);
     }
 
-    private void clearForm() {
+    public void resetForm() {
         editingKey = null;
+        backgroundSmsId = "";
         backgroundTransactionRef = "";
         backgroundSmsBody = "";
         if (proprietor != null) proprietor.setText("", false);
@@ -349,6 +420,30 @@ public class BankTransactionFragment extends Fragment {
         if (remark != null) remark.setText("");
         if (saveButton != null) saveButton.setText("Save transaction");
         setFieldsReadOnly(false);
+        if (formCard != null) formCard.setVisibility(View.GONE);
+        if (addFab != null) addFab.setVisibility(View.VISIBLE);
+        if (tilProprietor != null) tilProprietor.setError(null);
+        if (tilParty != null) tilParty.setError(null);
+        if (tilDate != null) tilDate.setError(null);
+        if (tilAmount != null) tilAmount.setError(null);
+    }
+
+    private void clearForm() {
+        resetForm();
+    }
+
+    private Row findDuplicateRow(String smsId, String txRef) {
+        if (smsId != null && !smsId.trim().isEmpty()) {
+            for (Row r : rawRows) {
+                if (smsId.equals(r.mappedSmsId)) return r;
+            }
+        }
+        if (txRef != null && !txRef.trim().isEmpty()) {
+            for (Row r : rawRows) {
+                if (txRef.equalsIgnoreCase(r.transactionRef)) return r;
+            }
+        }
+        return null;
     }
 
     private void save() {
@@ -356,14 +451,15 @@ public class BankTransactionFragment extends Fragment {
         if (tilParty != null) tilParty.setError(null);
         if (tilAmount != null) tilAmount.setError(null);
 
-        String proprietorId = proprietorIds.get(proprietor.getText().toString());
-        String partyId = partyIds.get(party.getText().toString());
+        String proprietorId = proprietorIds.get(proprietor.getText().toString().trim());
+        String partyName = normalizePartyName(party.getText() == null ? "" : party.getText().toString());
+        String partyId = findPartyId(partyName);
         String dateValue = date.getText() == null ? "" : date.getText().toString().trim();
         String amountText = amount.getText() == null ? "" : amount.getText().toString().trim();
 
         boolean valid = true;
         if (proprietorId == null) { if (tilProprietor != null) tilProprietor.setError("Choose a proprietor"); valid = false; }
-        if (partyId == null) { if (tilParty != null) tilParty.setError("Choose a party"); valid = false; }
+        if (partyName.isEmpty()) { if (tilParty != null) tilParty.setError("Enter a party"); valid = false; }
         if (dateValue.isEmpty()) { if (tilDate != null) tilDate.setError("Pick a date"); valid = false; }
 
         double value = 0;
@@ -381,18 +477,43 @@ public class BankTransactionFragment extends Fragment {
         }
         if (!valid) return;
 
+        if (partyId == null) {
+            if (editingKey == null) {
+                Row duplicate = findDuplicateRow(backgroundSmsId, backgroundTransactionRef);
+                if (duplicate != null) {
+                    String existingParty = partyNames.get(duplicate.party);
+                    if (existingParty == null) existingParty = "Not found";
+                    Toast.makeText(requireContext(), "Duplicate not allowed! This SMS is already added to Bank Transactions for " + existingParty + ".", Toast.LENGTH_LONG).show();
+                    return;
+                }
+            }
+            createPartyAndContinue(partyName);
+            return;
+        }
+        party.setText(partyNames.get(partyId), false);
+
         Map<String, Object> record = new HashMap<>();
         record.put("proprietor", proprietorId);
         record.put("party", partyId);
         record.put("paymentDate", dateValue);
         record.put("paymentAmount", value);
         record.put("transactionRef", backgroundTransactionRef == null ? "" : backgroundTransactionRef);
+        record.put("mappedSmsId", backgroundSmsId == null ? "" : backgroundSmsId);
         record.put("smsBody", backgroundSmsBody == null ? "" : backgroundSmsBody);
         record.put("remark", remark.getText() == null ? "" : remark.getText().toString().trim());
 
         if (saveButton != null) saveButton.setEnabled(false);
 
         if (editingKey == null) {
+            Row duplicate = findDuplicateRow(backgroundSmsId, backgroundTransactionRef);
+            if (duplicate != null) {
+                if (saveButton != null) saveButton.setEnabled(true);
+                String duplicatePartyName = partyNames.get(duplicate.party);
+                if (duplicatePartyName == null) duplicatePartyName = "Not found";
+                Toast.makeText(requireContext(), "Duplicate not allowed! This SMS is already added to Bank Transactions for " + duplicatePartyName + ".", Toast.LENGTH_LONG).show();
+                return;
+            }
+
             record.put("createdOn", isoFormat.format(new Date()));
             CompanyManager.attachAuditFields(record, true);
             transactionsRef.push().setValue(record).addOnCompleteListener(task -> {
@@ -418,6 +539,51 @@ public class BankTransactionFragment extends Fragment {
                 }
             });
         }
+    }
+
+    private String normalizePartyName(String value) {
+        return value == null ? "" : value.trim().replaceAll("\\s+", " ");
+    }
+
+    private String findPartyId(String partyName) {
+        String exactId = partyIds.get(partyName);
+        if (exactId != null) return exactId;
+        for (Map.Entry<String, String> entry : partyIds.entrySet()) {
+            if (normalizePartyName(entry.getKey()).equalsIgnoreCase(partyName)) return entry.getValue();
+        }
+        return null;
+    }
+
+    private void createPartyAndContinue(String partyName) {
+        DatabaseReference newPartyRef = partyRef.push();
+        String key = newPartyRef.getKey();
+        if (key == null) {
+            Toast.makeText(requireContext(), "Could not create party", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Map<String, Object> newParty = new HashMap<>();
+        newParty.put("key", key);
+        newParty.put("partyName", partyName);
+        newParty.put("pageNumber", "");
+        newParty.put("remark", "");
+        newParty.put("createdOn", isoFormat.format(new Date()));
+        CompanyManager.attachAuditFields(newParty, true);
+        if (saveButton != null) saveButton.setEnabled(false);
+        newPartyRef.setValue(newParty).addOnCompleteListener(task -> {
+            if (saveButton != null) saveButton.setEnabled(true);
+            if (!task.isSuccessful()) {
+                Toast.makeText(requireContext(), "Could not create party", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            partyNames.put(key, partyName);
+            partyIds.put(partyName, key);
+            List<String> names = new ArrayList<>(partyIds.keySet());
+            Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+            partyAdapter.setItems(names);
+            party.setText(partyName, false);
+            save();
+        });
     }
 
     private void confirmDelete(Row row) {
@@ -451,16 +617,17 @@ public class BankTransactionFragment extends Fragment {
     }
 
     private static final class Row {
-        final String id, proprietor, party, date, transactionRef, remark;
+        final String id, proprietor, party, date, transactionRef, mappedSmsId, remark;
         final double amount;
 
-        Row(String id, String proprietor, String party, String date, double amount, String transactionRef, String remark) {
+        Row(String id, String proprietor, String party, String date, double amount, String transactionRef, String mappedSmsId, String remark) {
             this.id = id;
             this.proprietor = proprietor;
             this.party = party;
             this.date = date;
             this.amount = amount;
             this.transactionRef = transactionRef;
+            this.mappedSmsId = mappedSmsId;
             this.remark = remark;
         }
     }
@@ -474,6 +641,7 @@ public class BankTransactionFragment extends Fragment {
                     && Objects.equals(a.party, b.party)
                     && Objects.equals(a.date, b.date)
                     && Objects.equals(a.transactionRef, b.transactionRef)
+                    && Objects.equals(a.mappedSmsId, b.mappedSmsId)
                     && Objects.equals(a.remark, b.remark);
         }
     };
@@ -493,6 +661,11 @@ public class BankTransactionFragment extends Fragment {
             Row row = getItem(position);
             holder.party.setText(row.party);
             holder.proprietor.setText(row.proprietor);
+            int normalColor = androidx.core.content.ContextCompat.getColor(holder.itemView.getContext(), R.color.text_primary);
+            holder.party.setTextColor("Not found".equals(row.party) ? android.graphics.Color.RED : normalColor);
+            holder.proprietor.setTextColor("Not found".equals(row.proprietor) ? android.graphics.Color.RED : normalColor);
+            holder.party.setOnClickListener("Not found".equals(row.party)
+                    ? null : v -> filterTransactionsForParty(row.id));
             holder.amount.setText(amountFormat.format(row.amount));
             holder.date.setText(row.date);
             if (row.transactionRef.isEmpty()) {
@@ -537,14 +710,24 @@ public class BankTransactionFragment extends Fragment {
     }
 
     private static final class NoFilterAdapter extends ArrayAdapter<String> {
+        private final boolean searchable;
+        private final List<String> allItems = new ArrayList<>();
+
         NoFilterAdapter(Context context) {
+            this(context, false);
+        }
+
+        NoFilterAdapter(Context context, boolean searchable) {
             super(context, android.R.layout.simple_dropdown_item_1line, new ArrayList<>());
+            this.searchable = searchable;
         }
 
         void setItems(List<String> items) {
+            allItems.clear();
+            allItems.addAll(items);
             setNotifyOnChange(false);
             clear();
-            addAll(items);
+            addAll(allItems);
             notifyDataSetChanged();
         }
 
@@ -552,11 +735,24 @@ public class BankTransactionFragment extends Fragment {
             return new Filter() {
                 @Override protected FilterResults performFiltering(CharSequence constraint) {
                     FilterResults results = new FilterResults();
-                    results.count = getCount();
+                    List<String> matches = new ArrayList<>();
+                    String query = constraint == null ? "" : constraint.toString().trim().toLowerCase(Locale.US);
+                    for (String item : allItems) {
+                        if (!searchable || query.isEmpty() || item.toLowerCase(Locale.US).contains(query)) {
+                            matches.add(item);
+                        }
+                    }
+                    results.values = matches;
+                    results.count = matches.size();
                     return results;
                 }
 
                 @Override protected void publishResults(CharSequence constraint, FilterResults results) {
+                    clear();
+                    if (results.values != null) {
+                        //noinspection unchecked
+                        addAll((List<String>) results.values);
+                    }
                     notifyDataSetChanged();
                 }
             };

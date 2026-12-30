@@ -51,6 +51,10 @@
         ".write": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && root.child('owners/' + $cid).val() === auth.uid"
       }
     },
+    "appInfo": {
+      ".read": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted'",
+      ".write": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && !data.child('stableVersionCode').exists() && newData.child('appName').val() === 'vTrans' && newData.child('stableVersionCode').isNumber()"
+    },
     "companies": {
       "$cid": {
         ".read": "auth != null && root.child('accountStatus/' + auth.uid + '/status').val() !== 'deleted' && root.child('companyStatus/' + $cid + '/status').val() !== 'deleted' && root.child('members/' + $cid + '/' + auth.uid).exists()",

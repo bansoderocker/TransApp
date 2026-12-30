@@ -16,11 +16,11 @@
         <!-- Sliding Segmented Toggle Control: a) SMS, b) Bank Transaction Entry -->
         <com.google.android.material.button.MaterialButtonToggleGroup
             android:id="@+id/toggle_group"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="8dp"
-            android:layout_marginTop="8dp"
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:layout_marginHorizontal="12dp"
+            android:layout_marginBottom="6dp"
+            android:layout_marginTop="4dp"
             app:checkedButton="@+id/btn_sms_logs"
             app:selectionRequired="true"
             app:singleSelection="true">
@@ -28,24 +28,26 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_sms_logs"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="120dp"
-                android:layout_height="44dp"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
                 android:text="SMS"
                 android:textAllCaps="false"
-                android:textSize="13sp"
+                android:textSize="12sp"
                 android:textStyle="bold"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="10dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_bank_tx"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="180dp"
-                android:layout_height="44dp"
-                android:text="Bank Transaction Entry"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:text="Bank Tx"
                 android:textAllCaps="false"
-                android:textSize="13sp"
+                android:textSize="12sp"
                 android:textStyle="bold"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="10dp" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
     </com.google.android.material.appbar.AppBarLayout>

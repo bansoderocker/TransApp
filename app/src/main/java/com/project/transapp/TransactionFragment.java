@@ -58,17 +58,67 @@ public class TransactionFragment extends Fragment {
         });
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        resetToSmsTab();
+    }
+
+    public void resetToSmsTab() {
+        if (viewPager != null) {
+            viewPager.setCurrentItem(0, false);
+            viewPager.post(() -> {
+                if (viewPager != null) {
+                    viewPager.setCurrentItem(0, false);
+                }
+            });
+        }
+        if (toggleGroup != null) {
+            toggleGroup.check(R.id.btn_sms_logs);
+        }
+        BankTransactionFragment fragment = getBankTransactionFragment();
+        if (fragment != null) {
+            fragment.resetForm();
+        }
+    }
+
+    public BankTransactionFragment getBankTransactionFragment() {
+        if (pagerAdapter != null && pagerAdapter.getBankTransactionFragment() != null) {
+            return pagerAdapter.getBankTransactionFragment();
+        }
+        if (isAdded()) {
+            for (Fragment fragment : getChildFragmentManager().getFragments()) {
+                if (fragment instanceof BankTransactionFragment) {
+                    return (BankTransactionFragment) fragment;
+                }
+            }
+        }
+        return null;
+    }
+
     public void switchToBankTransaction(String date, String amount, String remark) {
         switchToBankTransaction(date, amount, "", "");
     }
 
     public void switchToBankTransaction(String date, String amount, String transactionRef, String smsBody) {
-        if (viewPager != null && pagerAdapter != null) {
+        switchToBankTransaction(date, amount, transactionRef, smsBody, "", null);
+    }
+
+    public void switchToBankTransaction(String date, String amount, String transactionRef, String smsBody,
+                                        String smsId, String transactionKey) {
+        switchToBankTransaction(date, amount, transactionRef, smsBody, smsId, transactionKey, null, null, "");
+    }
+
+    public void switchToBankTransaction(String date, String amount, String transactionRef, String smsBody,
+                                        String smsId, String transactionKey, String proprietorId,
+                                        String partyId, String remark) {
+        if (viewPager != null) {
             viewPager.setCurrentItem(1, true);
             viewPager.post(() -> {
-                BankTransactionFragment fragment = pagerAdapter.getBankTransactionFragment();
+                BankTransactionFragment fragment = getBankTransactionFragment();
                 if (fragment != null) {
-                    fragment.prefillForm(date, amount, transactionRef, smsBody);
+                    fragment.prefillForm(date, amount, transactionRef, smsBody, smsId, transactionKey,
+                            proprietorId, partyId, remark);
                 }
             });
         }

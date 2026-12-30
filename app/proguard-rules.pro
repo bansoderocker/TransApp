@@ -19,3 +19,10 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Firebase Realtime Database serializes these models reflectively.
+-keep class com.project.transapp.Model.** { *; }
+
+# Keep useful source locations in obfuscated crash reports while hiding source filenames.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

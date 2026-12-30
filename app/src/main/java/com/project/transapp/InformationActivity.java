@@ -52,6 +52,14 @@ public class InformationActivity extends AppCompatActivity {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         }
 
+        TextView appVersion = findViewById(R.id.tv_app_version);
+        try {
+            android.content.pm.PackageInfo packageInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+            appVersion.setText("Version " + packageInfo.versionName + " (" + packageInfo.versionCode + ")");
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+            appVersion.setVisibility(View.GONE);
+        }
+
         RecyclerView recyclerView = findViewById(R.id.recyclerView);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
 

@@ -2,11 +2,15 @@ package com.project.transapp;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.MenuItem;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
@@ -25,6 +29,19 @@ public class TransactionActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_transaction);
         SystemBarInsets.apply(this);
+        View bottomNavigationContainer = findViewById(R.id.bottom_navigation_container);
+        ViewCompat.setOnApplyWindowInsetsListener(bottomNavigationContainer, (view, windowInsets) -> {
+            int navigationInset = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            int baseMargin = (int) (12 * getResources().getDisplayMetrics().density + 0.5f);
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+            int bottomMargin = baseMargin + navigationInset;
+            if (params.bottomMargin != bottomMargin) {
+                params.bottomMargin = bottomMargin;
+                view.setLayoutParams(params);
+            }
+            return windowInsets;
+        });
+        ViewCompat.requestApplyInsets(bottomNavigationContainer);
         CompanyManager.getInstance().showCompanyBanner(this);
 
         Toolbar toolbar = findViewById(R.id.toolbar);
@@ -101,16 +118,64 @@ public class TransactionActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resetToSmsTab();
+    }
+
+    public void resetToSmsTab() {
+        if (viewPager != null) {
+            viewPager.setCurrentItem(0, false);
+            viewPager.post(() -> {
+                if (viewPager != null) {
+                    viewPager.setCurrentItem(0, false);
+                }
+            });
+        }
+        if (toggleGroup != null) {
+            toggleGroup.check(R.id.btn_sms_logs);
+        }
+        BankTransactionFragment fragment = getBankTransactionFragment();
+        if (fragment != null) {
+            fragment.resetForm();
+        }
+    }
+
+    public BankTransactionFragment getBankTransactionFragment() {
+        if (pagerAdapter != null && pagerAdapter.getBankTransactionFragment() != null) {
+            return pagerAdapter.getBankTransactionFragment();
+        }
+        for (Fragment fragment : getSupportFragmentManager().getFragments()) {
+            if (fragment instanceof BankTransactionFragment) {
+                return (BankTransactionFragment) fragment;
+            }
+        }
+        return null;
+    }
+
     public void switchToBankTransaction(String date, String amount, String remark) {
         switchToBankTransaction(date, amount, "", "");
     }
 
     public void switchToBankTransaction(String date, String amount, String transactionRef, String smsBody) {
+        switchToBankTransaction(date, amount, transactionRef, smsBody, "", null);
+    }
+
+    public void switchToBankTransaction(String date, String amount, String transactionRef, String smsBody,
+                                        String smsId, String transactionKey) {
+        switchToBankTransaction(date, amount, transactionRef, smsBody, smsId, transactionKey, null, null, "");
+    }
+
+    public void switchToBankTransaction(String date, String amount, String transactionRef, String smsBody,
+                                        String smsId, String transactionKey, String proprietorId,
+                                        String partyId, String remark) {
         viewPager.setCurrentItem(1, true);
         viewPager.post(() -> {
-            BankTransactionFragment fragment = pagerAdapter.getBankTransactionFragment();
+            BankTransactionFragment fragment = getBankTransactionFragment();
             if (fragment != null) {
-                fragment.prefillForm(date, amount, transactionRef, smsBody);
+                fragment.prefillForm(date, amount, transactionRef, smsBody, smsId, transactionKey,
+                        proprietorId, partyId, remark);
             }
         });
     }

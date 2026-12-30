@@ -20,14 +20,22 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.chip.ChipGroup;
+import com.google.firebase.database.DataSnapshot;
+import com.google.firebase.database.DatabaseError;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.ValueEventListener;
 import com.project.transapp.Adapter.SmsAdapter;
+import com.project.transapp.Model.BankTxMapping;
 import com.project.transapp.Model.SmsMessage;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import android.os.Handler;
@@ -41,9 +49,17 @@ public class SmsLogsFragment extends Fragment {
     private SmsAdapter adapter;
     private List<SmsMessage> smsList;
     private List<SmsMessage> allSmsMessages;
+    private final List<SmsMessage> filteredSmsMessages = new ArrayList<>();
+    private String smsFilter = "Both";
     private final int visibleThreshold = 20;
     private int currentPage = 1;
     private boolean isLoading = false;
+
+    private final Map<String, String> partyNames = new HashMap<>();
+    private final Map<String, String> proprietorNames = new HashMap<>();
+    private final Map<String, BankTxMapping> mappedSmsMap = new HashMap<>();
+    private DatabaseReference bankTxRef, partyRef, proprietorRef;
+    private ValueEventListener bankTxListener, partyListener, proprietorListener;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -64,8 +80,19 @@ public class SmsLogsFragment extends Fragment {
 
         smsList = new ArrayList<>();
         allSmsMessages = new ArrayList<>();
-        adapter = new SmsAdapter(requireContext(), smsList, this::onSmsClicked);
+        ChipGroup filterGroup = view.findViewById(R.id.sms_filter_group);
+        filterGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (checkedIds.isEmpty()) return;
+            int checkedId = checkedIds.get(0);
+            if (checkedId == R.id.filter_credit) smsFilter = "Credit";
+            else if (checkedId == R.id.filter_debit) smsFilter = "Debit";
+            else smsFilter = "Both";
+            applySmsFilter();
+        });
+        adapter = new SmsAdapter(requireContext(), smsList, this::onSmsClicked, this::onSmsRemap);
         recyclerView.setAdapter(adapter);
+
+        listenToMappedTransactions();
 
         if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
             loadSmsMessages();
@@ -90,7 +117,140 @@ public class SmsLogsFragment extends Fragment {
         });
     }
 
+    private void listenToMappedTransactions() {
+        if (!CompanyManager.getInstance().hasActiveCompany()) return;
+
+        partyRef = CompanyManager.getInstance().getCompanyReference("party");
+        proprietorRef = CompanyManager.getInstance().getCompanyReference("proprietor");
+        bankTxRef = CompanyManager.getInstance().getCompanyReference("wallet/BankTransaction");
+
+        partyListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                partyNames.clear();
+                for (DataSnapshot item : snapshot.getChildren()) {
+                    String key = item.getKey();
+                    String name = item.child("partyName").getValue(String.class);
+                    if (name == null) name = item.child("name").getValue(String.class);
+                    if (key != null && name != null) {
+                        partyNames.put(key, name);
+                    }
+                }
+                updateMappedData();
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {}
+        };
+
+        proprietorListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                proprietorNames.clear();
+                for (DataSnapshot item : snapshot.getChildren()) {
+                    String key = item.getKey();
+                    String name = item.child("proprietorName").getValue(String.class);
+                    if (name == null) name = item.child("name").getValue(String.class);
+                    if (key != null && name != null) proprietorNames.put(key, name);
+                }
+                updateMappedData();
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {}
+        };
+
+        bankTxListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                mappedSmsMap.clear();
+                for (DataSnapshot item : snapshot.getChildren()) {
+                    String key = item.getKey();
+                    if (key == null) continue;
+                    Long deleted = item.child("isdeleted").getValue(Long.class);
+                    if (deleted != null && deleted == 1L) continue;
+
+                    String proprietorId = item.child("proprietor").getValue(String.class);
+                    String partyId = item.child("party").getValue(String.class);
+                    String pDate = item.child("paymentDate").getValue(String.class);
+                    Double pAmt = item.child("paymentAmount").getValue(Double.class);
+                    String txRef = item.child("transactionRef").getValue(String.class);
+                    String smsId = item.child("mappedSmsId").getValue(String.class);
+                    String body = item.child("smsBody").getValue(String.class);
+                    String remark = item.child("remark").getValue(String.class);
+
+                    String partyName = partyNames.get(partyId);
+                    if (partyName == null) partyName = "Not found";
+                    String proprietorName = proprietorNames.get(proprietorId);
+
+                    BankTxMapping mapping = new BankTxMapping(
+                            key, partyId, partyName, proprietorId, proprietorName, pDate,
+                            pAmt != null ? pAmt : 0d, txRef != null ? txRef : "",
+                            smsId != null ? smsId : "", body != null ? body : "", remark != null ? remark : ""
+                    );
+
+                    if (smsId != null && !smsId.isEmpty()) {
+                        mappedSmsMap.put(smsId, mapping);
+                    }
+                    if (txRef != null && !txRef.isEmpty()) {
+                        mappedSmsMap.put(txRef, mapping);
+                    }
+                }
+                updateMappedData();
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {}
+        };
+
+        partyRef.addValueEventListener(partyListener);
+        proprietorRef.addValueEventListener(proprietorListener);
+        bankTxRef.addValueEventListener(bankTxListener);
+    }
+
+    private void updateMappedData() {
+        for (Map.Entry<String, BankTxMapping> entry : mappedSmsMap.entrySet()) {
+            BankTxMapping mapping = entry.getValue();
+            String partyName = mapping.getPartyId() == null ? null : partyNames.get(mapping.getPartyId());
+            String proprietorName = mapping.getProprietorId() == null ? null : proprietorNames.get(mapping.getProprietorId());
+            if (partyName != null || proprietorName != null) {
+                BankTxMapping updated = new BankTxMapping(
+                        mapping.getTransactionKey(), mapping.getPartyId(),
+                        partyName != null ? partyName : mapping.getPartyName(),
+                        mapping.getProprietorId(), proprietorName != null ? proprietorName : mapping.getProprietorName(),
+                        mapping.getPaymentDate(), mapping.getPaymentAmount(),
+                        mapping.getTransactionRef(), mapping.getMappedSmsId(), mapping.getSmsBody(), mapping.getRemark()
+                );
+                entry.setValue(updated);
+            }
+        }
+        if (adapter != null) {
+            adapter.setMappedData(mappedSmsMap);
+        }
+    }
+
+    private void onSmsRemap(SmsMessage sms, BankTxMapping mapping) {
+        if (getParentFragment() instanceof TransactionFragment) {
+            ((TransactionFragment) getParentFragment()).switchToBankTransaction(
+                    mapping.getPaymentDate(), String.valueOf(mapping.getPaymentAmount()), mapping.getTransactionRef(),
+                    mapping.getSmsBody(), sms.getId(), mapping.getTransactionKey(), mapping.getProprietorId(),
+                    mapping.getPartyId(), mapping.getRemark());
+        } else if (getActivity() instanceof TransactionActivity) {
+            ((TransactionActivity) getActivity()).switchToBankTransaction(
+                    mapping.getPaymentDate(), String.valueOf(mapping.getPaymentAmount()), mapping.getTransactionRef(),
+                    mapping.getSmsBody(), sms.getId(), mapping.getTransactionKey(), mapping.getProprietorId(),
+                    mapping.getPartyId(), mapping.getRemark());
+        }
+    }
+
     private void onSmsClicked(SmsMessage sms) {
+        BankTxMapping mapping = adapter != null ? adapter.getMappingForSms(sms) : null;
+        if (mapping != null) {
+            Toast.makeText(requireContext(), "Mapped to " + mapping.getPartyName() + ". Opening edit mode to re-map.", Toast.LENGTH_SHORT).show();
+            onSmsRemap(sms, mapping);
+            return;
+        }
+
         if (!"Credit".equalsIgnoreCase(sms.getType())) {
             Toast.makeText(requireContext(), "Please select a Credit SMS to add bank transaction", Toast.LENGTH_SHORT).show();
             return;
@@ -101,10 +261,20 @@ public class SmsLogsFragment extends Fragment {
         String refStr = extractTransactionRef(sms.getBody());
 
         if (getParentFragment() instanceof TransactionFragment) {
-            ((TransactionFragment) getParentFragment()).switchToBankTransaction(formattedDate, amountStr, refStr, sms.getBody());
+            ((TransactionFragment) getParentFragment()).switchToBankTransaction(
+                    formattedDate, amountStr, refStr, sms.getBody(), sms.getId(), null);
         } else if (getActivity() instanceof TransactionActivity) {
-            ((TransactionActivity) getActivity()).switchToBankTransaction(formattedDate, amountStr, refStr, sms.getBody());
+            ((TransactionActivity) getActivity()).switchToBankTransaction(
+                    formattedDate, amountStr, refStr, sms.getBody(), sms.getId(), null);
         }
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (partyRef != null && partyListener != null) partyRef.removeEventListener(partyListener);
+        if (proprietorRef != null && proprietorListener != null) proprietorRef.removeEventListener(proprietorListener);
+        if (bankTxRef != null && bankTxListener != null) bankTxRef.removeEventListener(bankTxListener);
+        super.onDestroyView();
     }
 
     private String extractAmount(String body) {
@@ -189,9 +359,7 @@ public class SmsLogsFragment extends Fragment {
                 if (!isAdded()) return;
                 allSmsMessages.clear();
                 allSmsMessages.addAll(tempMessages);
-                smsList.clear();
-                currentPage = 1;
-                loadMoreSms();
+                applySmsFilter();
             });
         });
     }
@@ -221,16 +389,29 @@ public class SmsLogsFragment extends Fragment {
     private void loadMoreSms() {
         isLoading = true;
         int start = (currentPage - 1) * visibleThreshold;
-        int end = Math.min(start + visibleThreshold, allSmsMessages.size());
+        int end = Math.min(start + visibleThreshold, filteredSmsMessages.size());
 
-        if (start < allSmsMessages.size()) {
+        if (start < filteredSmsMessages.size()) {
             for (int i = start; i < end; i++) {
-                smsList.add(allSmsMessages.get(i));
+                smsList.add(filteredSmsMessages.get(i));
             }
             adapter.notifyDataSetChanged();
             currentPage++;
         }
         isLoading = false;
+    }
+
+    private void applySmsFilter() {
+        filteredSmsMessages.clear();
+        for (SmsMessage sms : allSmsMessages) {
+            if ("Both".equals(smsFilter) || smsFilter.equalsIgnoreCase(sms.getType())) {
+                filteredSmsMessages.add(sms);
+            }
+        }
+        smsList.clear();
+        currentPage = 1;
+        if (adapter != null) adapter.notifyDataSetChanged();
+        loadMoreSms();
     }
 
     @Override
